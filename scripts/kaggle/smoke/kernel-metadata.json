@@ -1,0 +1,14 @@
+{
+  "id": "__KAGGLE_USER__/owl-smoke",
+  "title": "owl-smoke",
+  "code_file": "owl-smoke.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": []
+}
