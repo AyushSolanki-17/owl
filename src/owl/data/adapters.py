@@ -363,7 +363,7 @@ class MMADAdapter(DatasetAdapter):
         for idx, (img_rel, entry) in enumerate(sorted(data.items())):
             img_path = root / img_rel
             if not img_path.is_file():
-                continue
+                raise FileNotFoundError(f"Missing MMAD image: {img_path}")
             parts = Path(img_rel).parts
             category = parts[1] if len(parts) > 1 else "unknown"
             raw_label = entry.get("defect_name")

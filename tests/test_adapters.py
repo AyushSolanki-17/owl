@@ -14,6 +14,7 @@ from owl.data.adapters import (
     REALIAD_TEST_UNSEEN_CATEGORIES,
     REALIAD_TRAIN_CATEGORIES,
     REALIAD_VAL_CALIB_CATEGORIES,
+    MMADAdapter,
     MPDDAdapter,
     MVTecAdapter,
     RealIADAdapter,
@@ -128,3 +129,16 @@ def test_adapters_raise_on_missing_expected_mask(
     )
     with pytest.raises(FileNotFoundError, match="Missing mask"):
         RealIADAdapter().build_records(realiad_root)
+
+
+def test_mmad_adapter_raises_on_missing_image(tmp_path: Path) -> None:
+    import json
+
+    mmad_root = tmp_path / "mmad_mock"
+    mmad_root.mkdir()
+    (mmad_root / "mmad.json").write_text(
+        json.dumps({"DS-MVTec/screw/test/good/000.png": {"is_anomalous": False}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(FileNotFoundError, match="Missing MMAD image"):
+        MMADAdapter().build_records(mmad_root)
