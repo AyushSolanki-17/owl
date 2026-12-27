@@ -28,7 +28,8 @@ from owl.data.adapters import (
 from owl.data.schemas import UnifiedSampleRecord
 
 TRAIN_ROLES = frozenset({"train", "cloud_smoke"})
-EVAL_ROLES = frozenset({"val_calib", "test_in_domain", "test_external"})
+VAL_CALIB_ROLES = frozenset({"val_calib"})
+TEST_ROLES = frozenset({"test_in_domain", "test_external"})
 ALLOWED_TRAIN_DATASETS = frozenset({"realiad_1024"})
 REALIAD_ROLE_CATEGORIES: dict[str, frozenset[str]] = {
     "cloud_smoke": frozenset(REALIAD_CLOUD_SMOKE_CATEGORIES),
@@ -49,8 +50,8 @@ class LeakageViolation(BaseModel):
     """Single cross-split or domain-isolation violation."""
 
     kind: ViolationKind
-    train_sample_id: str
-    other_sample_id: str | None = None
+    sample_id_a: str
+    sample_id_b: str | None = None
     detail: str
     hamming_distance: int | None = None
 
@@ -60,13 +61,63 @@ class LeakageReport(BaseModel):
 
     total_records: int
     train_records: int
-    eval_records: int
+    val_calib_records: int
+    test_records: int
     max_hamming: int
     violations: list[LeakageViolation] = Field(default_factory=list)
 
     @property
     def passed(self) -> bool:
         return len(self.violations) == 0
+
+
+def _check_cross_group_collisions(
+    group_a: Sequence[UnifiedSampleRecord],
+    group_b: Sequence[UnifiedSampleRecord],
+    *,
+    max_hamming: int,
+) -> list[LeakageViolation]:
+    """Detect SHA-256 and dHash64 collisions between two disjoint record groups."""
+    violations: list[LeakageViolation] = []
+    by_sha_a: dict[str, list[UnifiedSampleRecord]] = {}
+    for rec in group_a:
+        by_sha_a.setdefault(rec.image_sha256, []).append(rec)
+
+    for rec_b in group_b:
+        exact_ids: set[str] = set()
+        for rec_a in by_sha_a.get(rec_b.image_sha256, []):
+            exact_ids.add(rec_a.sample_id)
+            violations.append(
+                LeakageViolation(
+                    kind="sha256_collision",
+                    sample_id_a=rec_a.sample_id,
+                    sample_id_b=rec_b.sample_id,
+                    detail=(
+                        f"Exact SHA-256 match between {rec_a.split_role} ({rec_a.source_dataset}) "
+                        f"and {rec_b.split_role} ({rec_b.source_dataset})"
+                    ),
+                    hamming_distance=0,
+                )
+            )
+        for rec_a in group_a:
+            if rec_a.sample_id in exact_ids:
+                continue
+            dist = hamming_distance_hex(rec_a.image_phash64, rec_b.image_phash64)
+            if dist <= max_hamming:
+                violations.append(
+                    LeakageViolation(
+                        kind="dhash_near_duplicate",
+                        sample_id_a=rec_a.sample_id,
+                        sample_id_b=rec_b.sample_id,
+                        detail=(
+                            f"dHash64 Hamming distance {dist} <= {max_hamming} between "
+                            f"{rec_a.split_role} ({rec_a.source_dataset}) and "
+                            f"{rec_b.split_role} ({rec_b.source_dataset})"
+                        ),
+                        hamming_distance=dist,
+                    )
+                )
+    return violations
 
 
 def audit_records(
@@ -76,7 +127,8 @@ def audit_records(
     """Audit manifest records for domain-isolation and cross-split hash collisions."""
     items = list(records)
     train_items = [r for r in items if r.split_role in TRAIN_ROLES]
-    eval_items = [r for r in items if r.split_role in EVAL_ROLES]
+    val_calib_items = [r for r in items if r.split_role in VAL_CALIB_ROLES]
+    test_items = [r for r in items if r.split_role in TEST_ROLES]
 
     violations: list[LeakageViolation] = []
 
@@ -87,8 +139,8 @@ def audit_records(
             violations.append(
                 LeakageViolation(
                     kind="duplicate_sample_id",
-                    train_sample_id=seen_ids[rec.sample_id].sample_id,
-                    other_sample_id=rec.sample_id,
+                    sample_id_a=seen_ids[rec.sample_id].sample_id,
+                    sample_id_b=rec.sample_id,
                     detail=(
                         f"Duplicate sample_id '{rec.sample_id}' across "
                         f"'{seen_ids[rec.sample_id].split_role}' and '{rec.split_role}'"
@@ -98,14 +150,13 @@ def audit_records(
         else:
             seen_ids[rec.sample_id] = rec
 
-    # 2. Strict training domain and Real-IAD category isolation (ADR-002).
-    train_by_sha: dict[str, list[UnifiedSampleRecord]] = {}
+    # 2. Strict training/calibration domain and Real-IAD category isolation (ADR-002).
     for rec in items:
         if rec.split_role == "val_calib" and rec.source_dataset not in ALLOWED_TRAIN_DATASETS:
             violations.append(
                 LeakageViolation(
                     kind="domain_isolation",
-                    train_sample_id=rec.sample_id,
+                    sample_id_a=rec.sample_id,
                     detail=(
                         f"Disallowed source_dataset '{rec.source_dataset}' in "
                         f"calibration split 'val_calib' (only realiad_1024 allowed)"
@@ -118,7 +169,7 @@ def audit_records(
                 violations.append(
                     LeakageViolation(
                         kind="domain_isolation",
-                        train_sample_id=rec.sample_id,
+                        sample_id_a=rec.sample_id,
                         detail=(
                             f"Real-IAD category '{rec.category}' is not allowed in "
                             f"split '{rec.split_role}'"
@@ -131,57 +182,31 @@ def audit_records(
             violations.append(
                 LeakageViolation(
                     kind="domain_isolation",
-                    train_sample_id=rec.sample_id,
+                    sample_id_a=rec.sample_id,
                     detail=(
                         f"Disallowed source_dataset '{rec.source_dataset}' in "
                         f"training split '{rec.split_role}'"
                     ),
                 )
             )
-        train_by_sha.setdefault(rec.image_sha256, []).append(rec)
 
-    # 3. Exact SHA-256 and perceptual dHash64 collisions against eval/val splits.
-    for ev in eval_items:
-        sha_matches = train_by_sha.get(ev.image_sha256, [])
-        exact_pairs: set[str] = set()
-        for tr in sha_matches:
-            exact_pairs.add(tr.sample_id)
-            violations.append(
-                LeakageViolation(
-                    kind="sha256_collision",
-                    train_sample_id=tr.sample_id,
-                    other_sample_id=ev.sample_id,
-                    detail=(
-                        f"Exact SHA-256 match between {tr.split_role} ({tr.source_dataset}) "
-                        f"and {ev.split_role} ({ev.source_dataset})"
-                    ),
-                    hamming_distance=0,
-                )
-            )
-
-        for tr in train_items:
-            if tr.sample_id in exact_pairs:
-                continue
-            dist = hamming_distance_hex(tr.image_phash64, ev.image_phash64)
-            if dist <= max_hamming:
-                violations.append(
-                    LeakageViolation(
-                        kind="dhash_near_duplicate",
-                        train_sample_id=tr.sample_id,
-                        other_sample_id=ev.sample_id,
-                        detail=(
-                            f"dHash64 Hamming distance {dist} <= {max_hamming} between "
-                            f"{tr.split_role} ({tr.source_dataset}) and "
-                            f"{ev.split_role} ({ev.source_dataset})"
-                        ),
-                        hamming_distance=dist,
-                    )
-                )
+    # 3. Cross-group SHA-256 and dHash64 collisions:
+    #    train <-> val_calib, train <-> test, and val_calib <-> test.
+    violations.extend(
+        _check_cross_group_collisions(train_items, val_calib_items, max_hamming=max_hamming)
+    )
+    violations.extend(
+        _check_cross_group_collisions(train_items, test_items, max_hamming=max_hamming)
+    )
+    violations.extend(
+        _check_cross_group_collisions(val_calib_items, test_items, max_hamming=max_hamming)
+    )
 
     return LeakageReport(
         total_records=len(items),
         train_records=len(train_items),
-        eval_records=len(eval_items),
+        val_calib_records=len(val_calib_items),
+        test_records=len(test_items),
         max_hamming=max_hamming,
         violations=violations,
     )
@@ -237,7 +262,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if report.passed:
         print(
             f"AUDIT PASSED: {report.total_records} records "
-            f"({report.train_records} train, {report.eval_records} eval), 0 violations."
+            f"({report.train_records} train, {report.val_calib_records} val_calib, "
+            f"{report.test_records} test), 0 violations."
         )
         return 0
 
@@ -247,7 +273,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         file=sys.stderr,
     )
     for v in report.violations[:20]:
-        print(f"  - [{v.kind}] {v.train_sample_id} <-> {v.other_sample_id}: {v.detail}",
+        print(f"  - [{v.kind}] {v.sample_id_a} <-> {v.sample_id_b}: {v.detail}",
               file=sys.stderr)
     return 1
 

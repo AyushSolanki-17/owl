@@ -106,7 +106,7 @@ def test_detects_realiad_category_mismatch() -> None:
     report = audit_leakage.audit_records(records, max_hamming=4)
     assert not report.passed
     domain_violations = [v for v in report.violations if v.kind == "domain_isolation"]
-    assert {v.train_sample_id for v in domain_violations} >= {
+    assert {v.sample_id_a for v in domain_violations} >= {
         "bad_train_cat",
         "bad_smoke_cat",
         "bad_test_cat",
@@ -135,9 +135,51 @@ def test_detects_val_calib_source_dataset_violation() -> None:
     ]
     report = audit_leakage.audit_records(records, max_hamming=4)
     assert not report.passed
-    domain_ids = {v.train_sample_id for v in report.violations if v.kind == "domain_isolation"}
+    domain_ids = {v.sample_id_a for v in report.violations if v.kind == "domain_isolation"}
     assert "bad_calib_visa" in domain_ids
     assert "ok_calib" not in domain_ids
+
+
+def test_detects_val_calib_vs_test_overlap() -> None:
+    records = [
+        _rec("tr_1", sha256="1" * 64, phash64="0000000000000000"),
+        _rec(
+            "calib_exact",
+            split_role="val_calib",
+            category="sim_card_set",
+            sha256="2" * 64,
+            phash64="2222222222222222",
+        ),
+        _rec(
+            "calib_near",
+            split_role="val_calib",
+            category="switch",
+            sha256="3" * 64,
+            phash64="4444444444444440",
+        ),
+        _rec(
+            "test_exact",
+            source_dataset="mvtec_ad",
+            split_role="test_external",
+            category="screw",
+            sha256="2" * 64,
+            phash64="2222222222222222",
+        ),
+        _rec(
+            "test_near",
+            split_role="test_in_domain",
+            category="tape",
+            sha256="4" * 64,
+            phash64="4444444444444441",
+        ),
+    ]
+    report = audit_leakage.audit_records(records, max_hamming=4)
+    assert not report.passed
+    assert report.val_calib_records == 2
+    assert report.test_records == 2
+    pairs = {(v.kind, v.sample_id_a, v.sample_id_b) for v in report.violations}
+    assert ("sha256_collision", "calib_exact", "test_exact") in pairs
+    assert ("dhash_near_duplicate", "calib_near", "test_near") in pairs
 
 
 def test_detects_domain_isolation_violation_and_duplicate_id() -> None:
