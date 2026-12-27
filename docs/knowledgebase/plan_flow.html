@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OWL — Step-by-Step Project Flow Plan</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --border: #dfe5ee;
+      --text: #16202a;
+      --muted: #5a6778;
+      --mac: #0f766e;
+      --mac-bg: #e6f6f4;
+      --cpu: #4338ca;
+      --cpu-bg: #eef2ff;
+      --kaggle: #b45309;
+      --kaggle-bg: #fef3c7;
+      --colab: #be123c;
+      --colab-bg: #ffe4e6;
+      --gate: #166534;
+      --gate-bg: #dcfce7;
+      --line: #cbd5e1;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .stat .label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .stat .val {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .filters button {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filters button:hover { border-color: #94a3b8; }
+    .filters button.active {
+      background: #16202a;
+      color: #fff;
+      border-color: #16202a;
+    }
+
+    .flow {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .phase {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .connector {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 30px;
+      position: relative;
+    }
+
+    .connector::before {
+      content: "";
+      width: 2px;
+      height: 100%;
+      background: var(--line);
+    }
+
+    .connector::after {
+      content: "▼";
+      position: absolute;
+      bottom: -2px;
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    .phase-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .phase-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .phase-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 68px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      background: #16202a;
+      color: #fff;
+    }
+
+    .phase h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .phase-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .b-mac { background: var(--mac-bg); color: var(--mac); border-color: #99f6e4; }
+    .b-cpu { background: var(--cpu-bg); color: var(--cpu); border-color: #c7d2fe; }
+    .b-kaggle { background: var(--kaggle-bg); color: var(--kaggle); border-color: #fde68a; }
+    .b-colab { background: var(--colab-bg); color: var(--colab); border-color: #fecdd3; }
+    .b-gate { background: var(--gate-bg); color: var(--gate); border-color: #bbf7d0; }
+    .b-ask { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 72px 1fr auto;
+      gap: 12px;
+      align-items: start;
+      padding: 11px 13px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fbfcfe;
+    }
+
+    .step.hidden { display: none; }
+
+    .step-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #334155;
+      background: #e2e8f0;
+      border-radius: 6px;
+      padding: 3px 8px;
+      text-align: center;
+    }
+
+    .step-body strong {
+      display: block;
+      font-size: 0.94rem;
+      margin-bottom: 2px;
+    }
+
+    .step-body p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .step-body .out {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      color: #334155;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .step-tags {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      min-width: 140px;
+    }
+
+    .gate-box {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--gate-bg);
+      border: 1px solid #86efac;
+      color: var(--gate);
+      font-size: 0.86rem;
+    }
+
+    .rules-strip {
+      margin-top: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .rules-strip h3 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .rules-grid div {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .rules-grid strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    footer {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 720px) {
+      .step { grid-template-columns: 1fr; }
+      .step-tags { align-items: flex-start; min-width: 0; }
+    }
+
+    /* Completion: add data-done="YYYY-MM-DD" to a .step or .gate-box */
+    .step[data-done] { background: var(--gate-bg); border-color: #86efac; }
+    .step[data-done] .step-code { background: var(--gate); color: #fff; }
+    .step[data-done] .step-body::after,
+    .gate-box[data-done]::after {
+      content: "\2713  Done " attr(data-done);
+      display: block;
+      margin-top: 4px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--gate);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>OWL — End-to-End Execution Flow Plan</h1>
+      <p class="subtitle">
+        Active Multimodal Visual Inspection &amp; Cross-Modal Verification &middot;
+        Zero datasets/weights on Mac, CLI-driven Kaggle <code>T4 x2</code> + Colab <code>A100</code>.
+      </p>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="label">Local Mac Footprint</div>
+          <div class="val">&lt; 350 MB</div>
+        </div>
+        <div class="stat">
+          <div class="label">Kaggle T4 x2 (Free)</div>
+          <div class="val">~12.5 hrs / 45h wk</div>
+        </div>
+        <div class="stat">
+          <div class="label">Colab A100 Budget</div>
+          <div class="val">~121 / 200 CUs</div>
+        </div>
+        <div class="stat">
+          <div class="label">Safety Reserve</div>
+          <div class="val">&ge; 40 CUs untouched</div>
+        </div>
+        <div class="stat">
+          <div class="label">Tracked Results</div>
+          <div class="val">&lt; 25 MB in Git</div>
+        </div>
+      </div>
+
+      <p class="subtitle" id="progress" aria-live="polite"></p>
+
+      <div class="filters" aria-label="Filter steps by compute tier">
+        <span style="font-size:0.8rem;color:var(--muted);font-weight:600;margin-right:4px;">Filter by tier:</span>
+        <button class="active" data-filter="all">All Steps</button>
+        <button data-filter="mac">Tier 0 &middot; Local Mac</button>
+        <button data-filter="cpu">Tier 1 &middot; Kaggle CPU</button>
+        <button data-filter="kaggle">Tier 2 &middot; Kaggle T4 x2</button>
+        <button data-filter="colab">Tier 3 &middot; Colab A100</button>
+      </div>
+    </header>
+
+    <div class="flow">
+      <!-- STEP 0 -->
+      <section class="phase">
+        <div class="phase-head">
+          <div class="phase-title-wrap">
+            <span class="phase-num">STEP 0</span>
+            <h2>One-Time CLI &amp; Cloud Setup</h2>
+          </div>
+          <div class="phase-meta">
+            <span class="badge b-mac">Mac + Auth</span>
+            <span class="badge">~10 min once</span>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step" data-tier="mac" data-done="2026-12-27">
+            <span class="step-code">0A</span>
+            <div class="step-body">
+              <strong>Install tiny cloud CLIs on Mac</strong>
+              <p>Run <code>uv tool install google-colab-cli</code> and <code>uv tool install kaggle</code>. No PyTorch, datasets, or weights installed.</p>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="mac" data-done="2026-12-28">
+            <span class="step-code">0B</span>
+            <div class="step-body">
+              <strong>Authenticate Kaggle, Colab &amp; HuggingFace (you do this locally)</strong>
+              <p>Sign into Kaggle &amp; Colab CLIs (never paste tokens into chat). Accept <code>Real-IAD</code> terms on HuggingFace and link Colab Pro in Kaggle (<code>File &gt; Link to Colab</code>) for 45h/wk free <code>T4 x2</code>.</p>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">You &middot; Local</span></div>
+          </div>
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">0C</span>
+            <div class="step-body">
+              <strong>Short <code>nvidia-smi</code> GPU smoke checks</strong>
+              <p>Verify exact Kaggle <code>NvidiaTeslaT4</code> (<code>T4 x2</code>) flag and Colab access (test on T4, then immediately <code>colab stop</code>). Check <code>kaggle quota</code> &amp; <code>colab usage</code>.</p>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-kaggle">Tier 2 &middot; &le;5m</span>
+              <span class="badge b-ask">Ask for Colab</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="connector"></div>
+
+      <!-- STEP 1 / M0 -->
+      <section class="phase">
+        <div class="phase-head">
+          <div class="phase-title-wrap">
+            <span class="phase-num">STEP 1 &middot; M0</span>
+            <h2>Thin Local Scaffold, Schemas &amp; Zero-Leakage Data Core</h2>
+          </div>
+          <div class="phase-meta">
+            <span class="badge b-mac">Local Mac Only</span>
+            <span class="badge">0 CUs &middot; 0 GB data</span>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step" data-tier="mac">
+            <span class="step-code">1A</span>
+            <div class="step-body">
+              <strong>Pin Python 3.12 &amp; split <code>pyproject.toml</code></strong>
+              <p>Separate lightweight <code>[dev]</code> deps (<code>pydantic</code>, <code>numpy</code>, <code>pillow</code>, <code>scikit-learn</code>, <code>pyyaml</code>, <code>matplotlib</code>, <code>pytest</code>, <code>ruff</code>) from cloud-only <code>[gpu]</code> deps (<code>torch</code>, <code>ms-swift</code>, <code>vllm</code>).</p>
+              <div class="out">&rarr; pyproject.toml, uv.lock, configs/splits/realiad_splits.yaml</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="mac">
+            <span class="step-code">1B</span>
+            <div class="step-body">
+              <strong>Implement schemas, hashing &amp; cloud-only dataset adapters</strong>
+              <p>Build Pydantic schemas, SHA-256 + 64-bit <code>dHash</code> cross-split leakage auditor, adapters for <code>Real-IAD-1024</code>, <code>MVTec AD</code>, <code>VisA</code>, <code>MPDD</code>, <code>MMAD</code>, and a macOS bulk-download guard in <code>cloud_fetch.py</code>.</p>
+              <div class="out">&rarr; src/owl/data/schemas.py, src/owl/common/hashing.py, scripts/data/cloud_fetch.py</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="mac">
+            <span class="step-code">1C</span>
+            <div class="step-body">
+              <strong>Create synthetic in-memory fixtures &amp; run local tests</strong>
+              <p>Test schema validation, connected-component bbox extraction, <code>defect_area_ratio</code>, and hash-collision detection on tiny RGB/mask fixtures (&lt;1 MB).</p>
+              <div class="out">&rarr; uv run pytest (&lt;10s) &amp; uv run ruff check</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="cpu">
+            <span class="step-code">1D</span>
+            <div class="step-body">
+              <strong>Prepare &amp; audit datasets on Kaggle CPU (no GPU quota)</strong>
+              <p>Download selective <code>Real-IAD-1024</code> (15 train + 2 val + 5 test) + <code>MVTec</code>, <code>VisA</code>, <code>MPDD</code>, <code>MMAD</code>. Run <code>audit_leakage.py</code>, build manifests, and save prepared index as a <strong>private Kaggle Dataset</strong>.</p>
+              <div class="out">&rarr; Private Kaggle Dataset (reused by all GPU jobs)</div>
+            </div>
+            <div class="step-tags"><span class="badge b-cpu">Tier 1 &middot; CPU</span></div>
+          </div>
+        </div>
+        <div class="gate-box"><strong>Gate 0:</strong> 100% synthetic tests green (&lt;10s), ruff clean, workspace &lt;300 MB, 0 cross-split leakage.</div>
+      </section>
+
+      <div class="connector"></div>
+
+      <!-- STEP 2 / M1 -->
+      <section class="phase">
+        <div class="phase-head">
+          <div class="phase-title-wrap">
+            <span class="phase-num">STEP 2 &middot; M1</span>
+            <h2>Fold-Clean Specialist (<code>AdaCLIP</code>) &amp; Baselines (<code>B0</code>, <code>B1</code>)</h2>
+          </div>
+          <div class="phase-meta">
+            <span class="badge b-kaggle">Kaggle T4 x2 &middot; ~2.8h</span>
+            <span class="badge">0 Colab CUs</span>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step" data-tier="mac">
+            <span class="step-code">2A</span>
+            <div class="step-body">
+              <strong>Code <code>AdaCLIP</code> wrapper &amp; 6-axis metrics</strong>
+              <p>Enforce <code>provenance.json</code> check banning <code>pretrained_all.pth</code>. Implement connected-component hotspot extraction, float16 heatmap cache I/O, and all 6 evaluation metrics.</p>
+              <div class="out">&rarr; src/owl/specialist/adaclip_runner.py, src/owl/evaluation/metrics.py</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">2B</span>
+            <div class="step-body">
+              <strong>Smoke test <code>m1_specialist_and_baselines.sh</code></strong>
+              <p>Tiny subset on Kaggle <code>T4 x2</code> (&le;10 min) verifying GPU type, dual-worker sharding, and output saving.</p>
+            </div>
+            <div class="step-tags"><span class="badge b-kaggle">Tier 2 &middot; &le;10m</span></div>
+          </div>
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">2C</span>
+            <div class="step-body">
+              <strong>Train fold-clean <code>AdaCLIP</code> prompts &amp; cache float16 maps</strong>
+              <p>Train prompts strictly on 15 <code>Real-IAD</code> train cats (<code>cuda:0</code>). Export ~240 MB float16 heatmap cache across <code>cuda:0</code> &amp; <code>cuda:1</code> to a private Kaggle Dataset (+ Drive copy) so Colab RL uses <strong>0 MB specialist VRAM</strong>.</p>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-kaggle">Tier 2 &middot; T4 x2</span>
+              <span class="badge b-ask">Ask first</span>
+            </div>
+          </div>
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">2D</span>
+            <div class="step-body">
+              <strong>Run Baselines <code>B0</code> (AdaCLIP-only) &amp; <code>B1</code> (Passive VLM)</strong>
+              <p>Shard <code>B0</code> and <code>B1</code> (<code>Qwen3-VL-4B-Instruct</code> <code>fp16</code> via <code>vLLM</code>) across both T4s. Pull compact results back to Mac &amp; log in <code>compute_ledger.csv</code>.</p>
+              <div class="out">&rarr; results/m1_baselines.json (&lt;2 MB)</div>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-kaggle">Tier 2 &middot; T4 x2</span>
+              <span class="badge b-ask">Ask first</span>
+            </div>
+          </div>
+        </div>
+        <div class="gate-box"><strong>Gate 1:</strong> <code>m1_baselines.json</code> synced locally; fold-clean <code>AdaCLIP</code> passes sanity (<code>MVTec Image-AUROC &gt; 0.80</code>); <code>provenance.json</code> verified.</div>
+      </section>
+
+      <div class="connector"></div>
+
+      <!-- STEP 3 / M2 -->
+      <section class="phase">
+        <div class="phase-head">
+          <div class="phase-title-wrap">
+            <span class="phase-num">STEP 3 &middot; M2</span>
+            <h2>3-Tool Environment, Cross-Modal Verifier &amp; Heuristic Cascade (<code>B3</code>)</h2>
+          </div>
+          <div class="phase-meta">
+            <span class="badge b-kaggle">Kaggle T4 x2 &middot; ~1.5h</span>
+            <span class="badge">0 Colab CUs</span>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step" data-tier="mac">
+            <span class="step-code">3A</span>
+            <div class="step-body">
+              <strong>Build <code>InspectionEnv</code> (zero GT leakage)</strong>
+              <p>Implement <code>query_specialist</code>, <code>crop_zoom</code> (1:1 native pixels, &le;448&times;448), <code>compare_reference</code> (only <code>train/good</code>), and <code>submit_verdict</code> (<code>T_max=3</code>). Strictly forbid label/mask fields in runtime state.</p>
+              <div class="out">&rarr; src/owl/env/inspection_env.py, tests/test_env.py</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="mac">
+            <span class="step-code">3B</span>
+            <div class="step-body">
+              <strong>Build Deterministic Cross-Modal Verifier &amp; Bayes Abstention</strong>
+              <p>Spatial IoU grounding, uninspected hotspot contradiction flag, 3-feature risk calibrator (fit strictly on <code>val_calib</code>), and asymmetric decision rule (<code>C_FN=10, C_FP=1, C_abstain=0.35</code>).</p>
+              <div class="out">&rarr; src/owl/verification/verifier.py, tests/test_verifier.py</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="mac">
+            <span class="step-code">3C</span>
+            <div class="step-body">
+              <strong>Implement Heuristic Cascade <code>B3</code> + mock dry-run</strong>
+              <p>Deterministic non-RL multi-turn baseline using the same 3 tools &amp; verifier. Verify end-to-end with mock VLM locally.</p>
+              <div class="out">&rarr; src/owl/policies/heuristic_cascade.py</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">3D</span>
+            <div class="step-body">
+              <strong>Evaluate <code>B3</code> on Kaggle <code>T4 x2</code> (smoke &rarr; full)</strong>
+              <p>Run <code>m2_eval_heuristic_cascade.sh</code> with 2 parallel T4 workers. Pull JSON results back to Mac.</p>
+              <div class="out">&rarr; results/m2_cascade_b3.json (&lt;2 MB)</div>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-kaggle">Tier 2 &middot; T4 x2</span>
+              <span class="badge b-ask">Ask first</span>
+            </div>
+          </div>
+        </div>
+        <div class="gate-box"><strong>Gate 2:</strong> <code>test_env.py</code> &amp; <code>test_verifier.py</code> prove zero label/mask leakage; <code>m2_cascade_b3.json</code> sets the non-RL bar RL must beat.</div>
+      </section>
+
+      <div class="connector"></div>
+
+      <!-- STEP 4 / M3 -->
+      <section class="phase">
+        <div class="phase-head">
+          <div class="phase-title-wrap">
+            <span class="phase-num">STEP 4 &middot; M3</span>
+            <h2>Grounded SFT Synthesis &amp; Stage-1 LoRA SFT</h2>
+          </div>
+          <div class="phase-meta">
+            <span class="badge b-kaggle">Synth: Kaggle ~2.2h</span>
+            <span class="badge b-colab">Train: Colab ~2.5h (~31 CUs)</span>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step" data-tier="mac">
+            <span class="step-code">4A</span>
+            <div class="step-body">
+              <strong>Build 5-archetype mask-grounded SFT synthesizer + <code>B2</code> builder</strong>
+              <p>2,800 trajectories across 15 <code>Real-IAD</code> train cats (incl. 20% <code>AdaCLIP</code> glare-rejection normal traps), filtered at <code>IoU &ge; 0.50</code>, plus matched <code>Passive-SFT</code> (<code>B2</code>).</p>
+              <div class="out">&rarr; src/owl/training/sft_synthesizer.py</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">4B</span>
+            <div class="step-body">
+              <strong>Generate SFT trajectories on Kaggle <code>T4 x2</code></strong>
+              <p>Shard 1,400 prompts per T4 GPU using cached <code>AdaCLIP</code> maps. Save &lt;35 MB JSONL archive to private Kaggle Dataset + Drive.</p>
+              <div class="out">&rarr; Private Kaggle Dataset + Drive (sft_trajs.jsonl)</div>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-kaggle">Tier 2 &middot; ~2.2h</span>
+              <span class="badge b-ask">Ask first</span>
+            </div>
+          </div>
+          <div class="step" data-tier="colab">
+            <span class="step-code">4C</span>
+            <div class="step-body">
+              <strong>Stage-1 <code>bf16</code> LoRA SFT on Colab <code>A100</code></strong>
+              <p><code>colab new &rarr; drivemount &rarr; exec &rarr; stop</code>. Train <code>Qwen3-VL-4B</code>, <code>2B</code>, and <code>B2</code> Passive-SFT (<code>ms-swift</code>, LoRA <code>r=16</code>). Checkpoint every 100–150 steps to Drive. Verify <code>colab sessions</code> empty after exit.</p>
+              <div class="out">&rarr; Drive: LoRA adapters (~180 MB ea) + results/m3_sft_val.json</div>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-colab">Tier 3 &middot; ~31 CUs</span>
+              <span class="badge b-ask">Ask first (stop @ 39)</span>
+            </div>
+          </div>
+        </div>
+        <div class="gate-box"><strong>Gate 3:</strong> <code>OWL-4B-SFT</code> achieves &gt;98% schema validity on <code>val_calib</code> and beats <code>B1</code>/<code>B2</code> on micro-defect recall (&lt;0.5% area).</div>
+      </section>
+
+      <div class="connector"></div>
+
+      <!-- STEP 5 / M4 -->
+      <section class="phase">
+        <div class="phase-head">
+          <div class="phase-title-wrap">
+            <span class="phase-num">STEP 5 &middot; M4</span>
+            <h2>Trajectory-DPO vs. Multi-Turn Accuracy-Gated GRPO</h2>
+          </div>
+          <div class="phase-meta">
+            <span class="badge b-colab">Colab A100 &middot; ~7.3h (~90 CUs)</span>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step" data-tier="mac">
+            <span class="step-code">5A</span>
+            <div class="step-body">
+              <strong>Implement DPO pair builder &amp; Accuracy-Gated GRPO rewards</strong>
+              <p>Test reward edge cases locally: lazy <code>normal</code> guess on anomaly = <code>-2.0</code> &amp; <code>0</code> tool-saving credit. Include 150-step ungated control.</p>
+              <div class="out">&rarr; src/owl/training/dpo_builder.py, grpo_rewards.py, tests/test_rewards.py</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+          <div class="step" data-tier="colab">
+            <span class="step-code">5B</span>
+            <div class="step-body">
+              <strong>Sample rollouts &amp; train Stage-2 <code>Trajectory-DPO</code></strong>
+              <p><code>K=6</code> Stage-1 rollouts/image &rarr; ~1,800 high-margin preference pairs (pair filtering on CPU if split out) &rarr; 1 epoch <code>bf16</code> LoRA DPO on Colab <code>A100</code>. Always <code>colab stop</code> after.</p>
+              <div class="out">&rarr; Drive: DPO LoRA adapter (~180 MB)</div>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-colab">Tier 3 &middot; ~22 CUs</span>
+              <span class="badge b-ask">Ask first (stop @ 27)</span>
+            </div>
+          </div>
+          <div class="step" data-tier="colab">
+            <span class="step-code">5C</span>
+            <div class="step-body">
+              <strong>Train Stage-3 <code>Multi-Turn Accuracy-Gated GRPO</code></strong>
+              <p>1,500 prompts, <code>G=4</code>, <code>vLLM</code> colocate <code>--sleep_level 1</code> + cached <code>AdaCLIP</code> (peak &le;31 GB / 40 GB A100). Checkpoint to Drive every 100–150 steps. Verify <code>colab sessions</code> empty after exit.</p>
+              <div class="out">&rarr; Drive: GRPO LoRA adapter + results/m4_rl_val.json (&lt;2 MB)</div>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-colab">Tier 3 &middot; ~68 CUs</span>
+              <span class="badge b-ask">Ask first (stop @ 85)</span>
+            </div>
+          </div>
+          <div class="step" data-tier="cpu">
+            <span class="step-code">5D</span>
+            <div class="step-body">
+              <strong>Calibrate &amp; freeze verifier thresholds on <code>val_calib</code></strong>
+              <p>Fit isotonic/logistic calibrator strictly on <code>sim_card_set</code> &amp; <code>switch</code>, then freeze all weights &amp; thresholds before test evaluation.</p>
+              <div class="out">&rarr; configs/evaluation/frozen_thresholds.yaml</div>
+            </div>
+            <div class="step-tags"><span class="badge b-cpu">Tier 1 &middot; CPU</span></div>
+          </div>
+        </div>
+        <div class="gate-box"><strong>Gate 4:</strong> Clean Drive checkpoints without reward collapse; &ge;40 Colab CUs still reserved; thresholds frozen on <code>val_calib</code>.</div>
+      </section>
+
+      <div class="connector"></div>
+
+      <!-- STEP 6 / M5 -->
+      <section class="phase">
+        <div class="phase-head">
+          <div class="phase-title-wrap">
+            <span class="phase-num">STEP 6 &middot; M5</span>
+            <h2>5-Benchmark Eval, <code>4-Bit AWQ</code> Edge, Studio &amp; Paper</h2>
+          </div>
+          <div class="phase-meta">
+            <span class="badge b-kaggle">Kaggle T4 x2 &middot; ~6.0h</span>
+            <span class="badge">0 Colab CUs</span>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">6A</span>
+            <div class="step-body">
+              <strong>Frozen 5-benchmark evaluation + 4 ablations</strong>
+              <p><code>m5a_full_eval_and_ablations.sh</code> sharded on <code>T4 x2</code> across <code>Real-IAD-Unseen</code>, <code>MVTec AD</code>, <code>VisA</code>, <code>MPDD</code>, and <code>MMAD-1400</code>. Save final merged weights to private Kaggle Model (+ Drive).</p>
+              <div class="out">&rarr; results/m5_final.json (&lt;5 MB)</div>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-kaggle">Tier 2 &middot; ~4.5h</span>
+              <span class="badge b-ask">Ask first</span>
+            </div>
+          </div>
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">6B</span>
+            <div class="step-body">
+              <strong><code>4-bit AWQ</code> single-<code>T4</code> edge benchmark &amp; trace bundle</strong>
+              <p>Quantize merged <code>OWL-4B</code> &amp; <code>2B</code> to <code>W4A16</code>; measure VRAM (&lt;4.8 GB), latency, tok/s &amp; accuracy delta vs. BF16 on one <code>70W T4</code>. Export 15 MB 12-case replay bundle.</p>
+              <div class="out">&rarr; results/m5_awq_edge.json + results/demo_bundle/ (~15 MB)</div>
+            </div>
+            <div class="step-tags">
+              <span class="badge b-kaggle">Tier 2 &middot; ~1.5h</span>
+              <span class="badge b-ask">Ask first</span>
+            </div>
+          </div>
+          <div class="step" data-tier="kaggle">
+            <span class="step-code">6C</span>
+            <div class="step-body">
+              <strong>Record live Gradio 5 Studio demo (optional web notebook)</strong>
+              <p>Launch <code>app/studio.py</code> on Kaggle <code>T4</code> for a live <code>gradio.live</code> URL (or replay <code>demo_bundle/</code> locally on Mac with zero weights) to record a 25–30s clip.</p>
+            </div>
+            <div class="step-tags"><span class="badge b-kaggle">Tier 2 &middot; Web UI</span></div>
+          </div>
+          <div class="step" data-tier="mac">
+            <span class="step-code">6D</span>
+            <div class="step-body">
+              <strong>Generate paper tables, figures &amp; manuscript locally</strong>
+              <p>Run <code>generate_paper_tables_figs.py</code> strictly from synced <code>results/*.json</code> files—zero hardcoded or fabricated numbers.</p>
+              <div class="out">&rarr; paper/manuscript.md, paper/figures/*</div>
+            </div>
+            <div class="step-tags"><span class="badge b-mac">Tier 0 &middot; Mac</span></div>
+          </div>
+        </div>
+        <div class="gate-box"><strong>Gate 5 (Done!):</strong> 100% of tables/figures auto-generated from real JSONs, Mac workspace still &lt;350 MB, <code>pytest</code> green, compute ledger complete.</div>
+      </section>
+    </div>
+
+    <div class="rules-strip">
+      <h3>Always-On Guardrails (from <code>AGENTS.md</code> &amp; <code>10_compute_usage_rules.md</code>)</h3>
+      <div class="rules-grid">
+        <div><strong>Lowest Tier First</strong>Mac &rarr; Kaggle CPU &rarr; Kaggle <code>T4 x2</code> &rarr; Colab <code>A100</code>. Never burn GPUs on downloads, hashing, or debugging.</div>
+        <div><strong>Pre-Flight Before GPU</strong><code>pytest</code> + <code>ruff</code> + local mock dry-run + &le;10m Kaggle smoke test + quota &amp; active-session check.</div>
+        <div><strong>No Idle Sessions</strong>Batch jobs only with hard time caps (<code>-t</code> on Kaggle, subprocess timeout on Colab). Always check <code>colab sessions</code> after.</div>
+        <div><strong>Track Every Run</strong>Every GPU launch (including failures) logs one row in <code>results/compute_ledger.csv</code>. Private Kaggle datasets/models only.</div>
+      </div>
+    </div>
+
+    <footer>
+      Project OWL &middot; Generated from <code>docs/knowledgebase/05</code>, <code>07</code>, <code>09</code>, and <code>10</code>.
+    </footer>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll('.filters button');
+    const steps = document.querySelectorAll('.step');
+    const done = document.querySelectorAll('.step[data-done]').length;
+    document.getElementById('progress').textContent = `Progress: ${done} of ${steps.length} steps done`;
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const filter = btn.dataset.filter;
+        steps.forEach(step => {
+          const match = filter === 'all' || step.dataset.tier === filter;
+          step.classList.toggle('hidden', !match);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

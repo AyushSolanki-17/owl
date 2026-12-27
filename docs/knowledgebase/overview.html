@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OWL — Visual Architecture &amp; Decision Overview</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --blue: #1d4ed8;
+      --blue-bg: #eff6ff;
+      --blue-border: #bfdbfe;
+      --green: #15803d;
+      --green-bg: #f0fdf4;
+      --green-border: #bbf7d0;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #b91c1c;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --purple: #6d28d9;
+      --purple-bg: #f5f3ff;
+      --purple-border: #ddd6fe;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 28px 20px 56px;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 28px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      margin-bottom: 22px;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
+      background: var(--blue-bg);
+      border: 1px solid var(--blue-border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 4px;
+      max-width: 760px;
+    }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .kpi {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--subtle);
+    }
+
+    .kpi-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Section */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 26px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--text);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .section-tag {
+      font-size: 12px;
+      color: var(--subtle);
+      font-weight: 500;
+    }
+
+    /* Grids & Cards */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 12px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: #fff;
+    }
+
+    .card-blue { background: var(--blue-bg); border-color: var(--blue-border); }
+    .card-green { background: var(--green-bg); border-color: var(--green-border); }
+    .card-amber { background: var(--amber-bg); border-color: var(--amber-border); }
+    .card-red { background: var(--red-bg); border-color: var(--red-border); }
+    .card-purple { background: var(--purple-bg); border-color: var(--purple-border); }
+
+    .card h3 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    ul.clean {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    ul.clean li {
+      font-size: 13px;
+      color: var(--muted);
+      padding-left: 14px;
+      position: relative;
+    }
+
+    ul.clean li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--blue);
+      font-weight: 800;
+    }
+
+    ul.clean li strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    code {
+      font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      background: rgba(15, 23, 42, 0.06);
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    /* Pills */
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .pill-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .pill-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .pill-blue { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-border); }
+    .pill-purple { background: var(--purple-bg); color: var(--purple); border: 1px solid var(--purple-border); }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--subtle);
+      background: var(--surface-alt);
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      vertical-align: top;
+    }
+
+    td strong { color: var(--text); }
+    tr:last-child td { border-bottom: none; }
+
+    /* SVG Flow Wrapper */
+    .svg-box {
+      background: #fcfdff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+    }
+
+    /* Split Funnel */
+    .funnel {
+      display: grid;
+      grid-template-columns: 1fr auto 1.25fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .funnel-arrow {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 0 6px;
+      text-align: center;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .eval-chips {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .mini-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    .mini-box strong {
+      display: block;
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    /* Milestone Timeline */
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+    }
+
+    .m-step {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .m-id {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--blue);
+    }
+
+    .m-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .m-bullets {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .m-meta {
+      font-size: 11px;
+      font-weight: 600;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-strong);
+      color: var(--subtle);
+    }
+
+    @media (max-width: 960px) {
+      .funnel { grid-template-columns: 1fr; }
+      .timeline { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- HERO -->
+    <div class="hero">
+      <div class="hero-top">
+        <div>
+          <span class="eyebrow">Project OWL · Executive Engineering Review</span>
+          <h1>Active Multimodal Visual Inspection &amp; Cross-Modal Verification</h1>
+          <p class="subtitle">
+            Research-grade &amp; open-source architecture: compact open VLM + 3 deterministic local tools + zero-token spatial verification + risk-calibrated abstention. Scoped for <strong>zero local Mac storage</strong>, dual-cloud execution (<code>Kaggle 2x T4</code> + <code>Colab Pro A100</code>), and workshop/arXiv publication.
+          </p>
+        </div>
+        <div>
+          <span class="pill pill-green">Zero Test Leakage</span>
+          <span class="pill pill-blue">Apache-2.0 Code</span>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="kpi-label">Shortlisted VLM</div>
+          <div class="kpi-val">Qwen3-VL-4B-Instruct</div>
+          <div class="kpi-sub">+ 2B ablation · zero external API calls</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Colab Pro Budget</div>
+          <div class="kpi-val">~121 / 200 CUs (~9.8h)</div>
+          <div class="kpi-sub">1x A100 reserved strictly for SFT/DPO/GRPO</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Free Kaggle T4 x2</div>
+          <div class="kpi-val">~12.5 / 45 hrs/wk (0 CUs)</div>
+          <div class="kpi-sub">Colab Pro link · 2x parallel workers</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Local Mac Footprint</div>
+          <div class="kpi-val">0 GB Data &amp; Weights</div>
+          <div class="kpi-sub">&lt; 300 MB pure-Python code &amp; tests only</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. WORK COMPLETED -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title"><span class="step-num">1</span> Work Completed in This Repository</div>
+        <span class="section-tag">14 files authored &amp; link-verified</span>
+      </div>
+      <div class="grid-4">
+        <div class="card card-green">
+          <h3>Repo &amp; Git Hygiene <span class="pill pill-green">Done</span></h3>
+          <ul class="clean">
+            <li><strong>Clean Gitignore:</strong> <code>*_brief.md</code>, raw datasets, &amp; weights excluded automatically.</li>
+            <li><strong>Zero Prompt Artifacts:</strong> Tracked docs contain <code>0</code> references to scratch notes.</li>
+            <li><strong>Crisp Entrypoint:</strong> Authentic engineering <code>README.md</code> + license separation.</li>
+          </ul>
+        </div>
+        <div class="card card-blue">
+          <h3>Deep Paper &amp; Data Audit <span class="pill pill-blue">Done</span></h3>
+          <ul class="clean">
+            <li>Verified real code/data status of <code>IAD-R1</code>, <code>IndusAgent</code>, <code>AgentIAD</code>, <code>SAGE</code>.</li>
+            <li>Caught <strong>unreleased repos</strong> &amp; <strong>benchmark test-set leaks</strong> before writing code.</li>
+            <li>Audited 12 datasets &rarr; pruned to a clean <strong>5-dataset zero-overlap</strong> design.</li>
+          </ul>
+        </div>
+        <div class="card card-purple">
+          <h3>10-Doc Knowledgebase <span class="pill pill-purple">Done</span></h3>
+          <ul class="clean">
+            <li><code>00</code>–<code>03</code>: Thesis, 12-col paper matrix, leak-free splits, 3-tool &amp; verifier math.</li>
+            <li><code>04</code>–<code>06</code>: SFT/DPO/GRPO equations, A100 VRAM math, paper &amp; demo plan.</li>
+            <li><code>07</code>–<code>08</code>: M0–M5 specs + 10 ADRs &amp; 18 research Q&amp;As answered.</li>
+          </ul>
+        </div>
+        <div class="card card-amber">
+          <h3>Agent &amp; Cloud Governance <span class="pill pill-amber">Done</span></h3>
+          <ul class="clean">
+            <li><code>AGENTS.md</code> enforces <strong>0 GB data/weights on Mac</strong> (&lt;300 MB total).</li>
+            <li><code>File &gt; Link to Colab</code> unlocks <strong>45h/wk free Kaggle T4 x2</strong> (0 CUs).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. LITERATURE REALITY CHECK -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title"><span class="step-num">2</span> Literature Audit — What We Found &amp; Why We Pivoted</div>
+        <span class="section-tag">Verified late-2026 repo &amp; dataset status</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Reference Work</th>
+              <th>Verified Reality (Paper vs. Repo)</th>
+              <th>Hidden Trap / Failure Mode</th>
+              <th>OWL Engineering Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>IAD-R1</strong><br/><code>arXiv:2508.09178</code></td>
+              <td><span class="pill pill-green">Code Public</span><br/><code>Expert-AD</code> (~5.9K CoT) + single-turn GRPO</td>
+              <td><strong>Passive global image only:</strong> micro-cracks (&lt;0.5% area) vanish when downsampled.</td>
+              <td>Use <strong>active native-pixel <code>crop_zoom</code></strong> + specialist proposals instead of passive single-pass.</td>
+            </tr>
+            <tr>
+              <td><strong>IndusAgent</strong><br/><code>arXiv:2605.20682</code></td>
+              <td><span class="pill pill-red">Code &amp; Data Unreleased</span><br/><code>Qwen3-VL-8B</code> + 6 tools + gated GRPO</td>
+              <td>6th tool calls <strong>closed <code>Qwen3-VL-Max</code> API</strong> at runtime; <code>Indus-CoT</code> unavailable.</td>
+              <td>Drop closed API &amp; noisy filters &rarr; <strong>self-contained <code>4B</code> + 3 local tools</strong>; adapt <strong>Accuracy-Gated GRPO</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>SAGE &amp; AD-PL</strong><br/><code>amoreZgx1n/SAGE</code></td>
+              <td><span class="pill pill-amber">Public but Contaminated</span><br/>28,415 4-way ranked QA pairs</td>
+              <td><strong>Severe Test Leakage:</strong> built from <code>MVTec</code>, <code>VisA</code>, <code>MPDD</code> test sets; single-turn prose only.</td>
+              <td><strong>Reject <code>AD-PL</code> for training.</strong> Build clean <strong>Trajectory-DPO</strong> from Stage-1 rollouts on <code>Real-IAD</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>AgentIAD</strong><br/><code>arXiv:2512.13671</code></td>
+              <td><span class="pill pill-amber">Partial HF Artifacts</span><br/>Zoom + Reference + Web Searcher</td>
+              <td><strong>Web Search</strong> breaks air-gapped factory QA; lacks pixel specialist &amp; risk abstention.</td>
+              <td>Air-gapped local tools only + <strong>Deterministic Cross-Modal Verifier</strong> &amp; Bayes abstention.</td>
+            </tr>
+            <tr>
+              <td><strong>AdaCLIP</strong><br/><code>ECCV 2024 (MIT)</code></td>
+              <td><span class="pill pill-green">Code Public</span><br/>Zero-shot CLIP pixel heatmaps (~40 ms)</td>
+              <td>Default <code>pretrained_all.pth</code> leaks <code>MVTec/VisA</code>; fires <strong>false alarms on metallic glare</strong>.</td>
+              <td>Tune prompts <strong>only on 15 <code>Real-IAD</code> train cats</strong>; let VLM zoom into hotspots to reject glare.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 3. VISUAL ARCHITECTURE FLOW -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title"><span class="step-num">3</span> Shortlisted System Flow (3 Orthogonal Tools + Zero-Token Verifier)</div>
+        <span class="section-tag">Max 3 tool turns · &le; 1,992 total tokens/episode</span>
+      </div>
+
+      <div class="svg-box">
+        <svg viewBox="0 0 1080 285" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+            </marker>
+          </defs>
+
+          <!-- Box 1: Input -->
+          <rect x="12" y="88" width="165" height="104" rx="10" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="94" y="116" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">1. Input Buffer</text>
+          <text x="94" y="136" text-anchor="middle" font-size="11" fill="#475569">Native 1024×1024 RGB</text>
+          <text x="94" y="153" text-anchor="middle" font-size="11" fill="#475569">Turn-0 View: 512×512</text>
+          <text x="94" y="172" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">(324 visual tokens)</text>
+
+          <line x1="177" y1="140" x2="215" y2="140" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+          <!-- Box 2: Policy -->
+          <rect x="218" y="72" width="195" height="136" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.8"/>
+          <text x="315" y="100" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">2. Active VLM Policy</text>
+          <text x="315" y="119" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1d4ed8">Qwen3-VL-4B-Instruct</text>
+          <text x="315" y="140" text-anchor="middle" font-size="11" fill="#475569">LoRA r=16 (SFT / DPO / GRPO)</text>
+          <text x="315" y="158" text-anchor="middle" font-size="11" fill="#475569">Decides: Stop early OR</text>
+          <text x="315" y="175" text-anchor="middle" font-size="11" fill="#475569">invoke up to T_max = 3 tools</text>
+
+          <!-- Arrows to 3 tools -->
+          <line x1="413" y1="102" x2="462" y2="52" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <line x1="413" y1="140" x2="462" y2="140" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <line x1="413" y1="178" x2="462" y2="228" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+          <!-- Tool A -->
+          <rect x="466" y="14" width="215" height="72" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="573" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">query_specialist (AdaCLIP)</text>
+          <text x="573" y="53" text-anchor="middle" font-size="11" fill="#475569">40 ms dense scan · fold-clean weights</text>
+          <text x="573" y="69" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">Outputs top-K hotspot bboxes &amp; peaks</text>
+
+          <!-- Tool B -->
+          <rect x="466" y="104" width="215" height="72" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="573" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">crop_zoom (bbox_norm)</text>
+          <text x="573" y="143" text-anchor="middle" font-size="11" fill="#475569">1:1 native pixels from 1024px buffer</text>
+          <text x="573" y="159" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">448×448 cap (256 visual tokens)</text>
+
+          <!-- Tool C -->
+          <rect x="466" y="194" width="215" height="72" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="573" y="216" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">compare_reference (view)</text>
+          <text x="573" y="233" text-anchor="middle" font-size="11" fill="#475569">Isolated train/good normal exemplar</text>
+          <text x="573" y="249" text-anchor="middle" font-size="10.5" font-weight="600" fill="#15803d">Catches missing / misplaced parts</text>
+
+          <!-- Merge to Verifier -->
+          <line x1="681" y1="50" x2="725" y2="112" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <line x1="681" y1="140" x2="725" y2="140" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <line x1="681" y1="230" x2="725" y2="168" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+          <!-- Box 4: Verifier -->
+          <rect x="728" y="68" width="185" height="144" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.8"/>
+          <text x="820" y="95" text-anchor="middle" font-size="12.5" font-weight="800" fill="#5b21b6">3. Cross-Modal Verifier</text>
+          <text x="820" y="113" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6d28d9">Deterministic · 0 LLM Tokens</text>
+          <text x="820" y="134" text-anchor="middle" font-size="11" fill="#475569">• Bbox ↔ Zoom/Heatmap IoU</text>
+          <text x="820" y="151" text-anchor="middle" font-size="11" fill="#475569">• Uninspected Peak Check</text>
+          <text x="820" y="168" text-anchor="middle" font-size="11" fill="#475569">• Bayes Asymmetric Risk:</text>
+          <text x="820" y="186" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">C_FN=10 · C_FP=1 · C_abs=0.35</text>
+
+          <!-- Outputs -->
+          <line x1="913" y1="115" x2="945" y2="85" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+          <line x1="913" y1="165" x2="945" y2="195" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+          <rect x="948" y="42" width="120" height="80" rx="9" fill="#f0fdf4" stroke="#86efac" stroke-width="1.6"/>
+          <text x="1008" y="68" text-anchor="middle" font-size="11.5" font-weight="800" fill="#15803d">AUTO VERDICT</text>
+          <text x="1008" y="86" text-anchor="middle" font-size="10.5" fill="#166534">Normal (&lt;0.035)</text>
+          <text x="1008" y="102" text-anchor="middle" font-size="10.5" fill="#166534">Defect (&gt;0.65)</text>
+
+          <rect x="948" y="156" width="120" height="80" rx="9" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.6"/>
+          <text x="1008" y="182" text-anchor="middle" font-size="11.5" font-weight="800" fill="#b45309">ABSTAIN</text>
+          <text x="1008" y="200" text-anchor="middle" font-size="10.5" fill="#92400e">Risk ∈ [0.035, 0.65]</text>
+          <text x="1008" y="216" text-anchor="middle" font-size="10.5" fill="#92400e">or Contradiction</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 4. ZERO-LEAKAGE DATASET FUNNEL -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title"><span class="step-num">4</span> Zero-Leakage Dataset Shortlist (12 Candidates &rarr; 5 Clean Sets)</div>
+        <span class="section-tag">0.0% image overlap across train &amp; external eval</span>
+      </div>
+
+      <div class="funnel">
+        <div class="card card-green">
+          <h3>Held-In Domain Only: Real-IAD (1024px) <span class="pill pill-green">Cloud SSD Only</span></h3>
+          <ul class="clean">
+            <li><strong>15 Train Categories (~18 GB Cloud Temp SSD):</strong> Used for <code>AdaCLIP</code> prompt tuning, <code>2,800</code> SFT trajectories, <code>Trajectory-DPO</code>, &amp; <code>GRPO</code>.</li>
+            <li><strong>0 GB on Local Mac:</strong> Local Mac runs synthetic in-memory RGB/mask fixtures (&lt;1 MB) in &lt;10s.</li>
+            <li><strong>2 Val-Calib Categories:</strong> <code>sim_card_set</code>, <code>switch</code> — fits verifier thresholds &amp; early stopping.</li>
+            <li><strong>Why 1024px zips?</strong> <code>53 GB</code> total vs <code>507 GB</code> raw; fetched selectively per category into <code>/kaggle/temp</code> or <code>/content/data</code>.</li>
+          </ul>
+        </div>
+
+        <div class="funnel-arrow">
+          <div>SHA-256 +</div>
+          <div>64-bit dHash</div>
+          <div style="font-size:22px; line-height:1.1; margin: 4px 0;">&rarr;</div>
+          <div>0 Shared</div>
+          <div>Images</div>
+        </div>
+
+        <div class="card card-blue">
+          <h3>Frozen Zero-Shot Evaluation Suite <span class="pill pill-blue">Never Seen in Train</span></h3>
+          <div class="eval-chips">
+            <div class="mini-box">
+              <strong>Tier 0 · Real-IAD Unseen (5 cats)</strong>
+              In-domain category-disjoint transfer check.
+            </div>
+            <div class="mini-box">
+              <strong>Tier 1 · MVTec AD (15) &amp; VisA (12)</strong>
+              Standard cross-dataset object, PCB &amp; texture benchmarks.
+            </div>
+            <div class="mini-box">
+              <strong>Tier 2 · MPDD (6 metal cats)</strong>
+              Hard specular metallic glare &amp; pose-shift stress test (~0.6 GB).
+            </div>
+            <div class="mini-box">
+              <strong>Tier 3 · MMAD-1400 (7 subtasks)</strong>
+              100% uncontaminated VQA reasoning (since MMAD has 0 Real-IAD imgs).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. CORE DECISIONS TAKEN -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title"><span class="step-num">5</span> Key Technical Decisions Taken (ADR Highlights)</div>
+        <span class="section-tag">Full rationale in 08_decision_log_and_qa.md</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Post-Training &amp; Anti-Reward-Hacking <span class="pill pill-purple">ADR-005 / 006</span></h3>
+          <ul class="clean">
+            <li><strong>Mask-Grounded SFT (2,800 trajs):</strong> Includes <strong>20% glare-rejection traps</strong> (normal parts with high <code>AdaCLIP</code> glare peaks where zooming proves normal).</li>
+            <li><strong>Clean Trajectory-DPO:</strong> Contrasts $K=6$ Stage-1 rollouts per image (verified catch vs. false negative / redundant tool spam).</li>
+            <li><strong>Accuracy-Gated GRPO:</strong> False Negative = <code>-2.0</code>; localization &amp; tool-saving bonuses multiplied by $\mathbb{I}[\hat{y}=y]$ so lazy 0-tool wrong guesses get <strong>zero cost-saving credit</strong>.</li>
+            <li><strong>Honesty Baseline (B3):</strong> Learned RL must face a strong deterministic <code>AdaCLIP &rarr; Top-1 Zoom &rarr; VLM</code> heuristic cascade.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Zero-Mac-Storage &amp; Dual-Cloud Split <span class="pill pill-amber">ADR-008 / 009</span></h3>
+          <ul class="clean">
+            <li><strong>Mac = Thin Control Plane:</strong> Pure Python 3.12 <code>[dev]</code> tools only (&lt;300 MB; <strong>0 GB datasets or VLM weights</strong>).</li>
+            <li><strong>Free Kaggle T4 x2 (45h/wk, 0 CUs):</strong> Runs 2 parallel shard workers (<code>cuda:0</code> + <code>cuda:1</code>) for <code>AdaCLIP</code> cache, SFT synth, baselines, &amp; 5-benchmark evals.</li>
+            <li><strong>Surgical Colab A100 (~121 / 200 CUs):</strong> Used <em>only</em> for <code>bf16</code> LoRA SFT (<code>2.5h</code>), DPO (<code>1.8h</code>), &amp; GRPO (<code>5.5h</code>) with pre-cached <code>AdaCLIP</code> maps (0 MB extra VRAM).</li>
+            <li><strong>Industrial Edge Benchmark:</strong> Real <code>4-bit AWQ</code> (&lt;4.8 GB VRAM) measured on a single <code>70W 16GB T4</code> + live <code>gradio.live</code> studio link.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. EXECUTION ROADMAP -->
+    <div class="section" style="margin-bottom: 0;">
+      <div class="section-header">
+        <div class="section-title"><span class="step-num">6</span> Fast-Track Agentic Roadmap (M0 &rarr; M5)</div>
+        <span class="section-tag">Milestone specs in 07_execution_plan_and_runbooks.md</span>
+      </div>
+
+      <div class="timeline">
+        <div class="m-step">
+          <div>
+            <div class="m-id">M0 · Foundation</div>
+            <div class="m-title">Thin Scaffold &amp; Schemas</div>
+            <div class="m-bullets"><code>uv</code> Py3.12 <code>[dev]</code>, Pydantic schemas, SHA256/dHash gate, synthetic tests.</div>
+          </div>
+          <div class="m-meta">Local Mac · 0 GB data</div>
+        </div>
+
+        <div class="m-step">
+          <div>
+            <div class="m-id">M1 · Perception</div>
+            <div class="m-title">Clean AdaCLIP &amp; B0/B1</div>
+            <div class="m-bullets">Tune 15-cat <code>AdaCLIP</code> prompts, cache maps, 2x T4 parallel zero-shot VLM.</div>
+          </div>
+          <div class="m-meta">Kaggle 2x T4 · 0 CUs</div>
+        </div>
+
+        <div class="m-step">
+          <div>
+            <div class="m-id">M2 · Environment</div>
+            <div class="m-title">3-Tool Env &amp; Verifier</div>
+            <div class="m-bullets"><code>crop_zoom</code>, ref lookup, Bayes verifier, Heuristic Cascade <code>B3</code>.</div>
+          </div>
+          <div class="m-meta">Kaggle 2x T4 · 0 CUs</div>
+        </div>
+
+        <div class="m-step">
+          <div>
+            <div class="m-id">M3 · Stage-1 SFT</div>
+            <div class="m-title">2.8K Trajs + LoRA SFT</div>
+            <div class="m-bullets">Synth on Kaggle 2x T4 (0 CUs) &rarr; train <code>4B/2B</code> LoRA on Colab A100.</div>
+          </div>
+          <div class="m-meta">Kaggle + A100 (~31 CUs)</div>
+        </div>
+
+        <div class="m-step">
+          <div>
+            <div class="m-id">M4 · Alignment &amp; RL</div>
+            <div class="m-title">Trajectory-DPO vs GRPO</div>
+            <div class="m-bullets">Offline rollout DPO vs Accuracy-Gated Multi-Turn GRPO (<code>vLLM</code> colocate).</div>
+          </div>
+          <div class="m-meta">Colab A100 (~90 CUs)</div>
+        </div>
+
+        <div class="m-step">
+          <div>
+            <div class="m-id">M5 · Ship &amp; Publish</div>
+            <div class="m-title">5-Bench, AWQ Edge &amp; Paper</div>
+            <div class="m-bullets">2x T4 frozen eval, single-T4 <code>4-bit AWQ</code> (&lt;4.8GB), live Gradio + paper.</div>
+          </div>
+          <div class="m-meta">Kaggle 2x T4 · 0 CUs</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>
