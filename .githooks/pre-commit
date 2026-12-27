@@ -1,0 +1,11 @@
+#!/bin/sh
+# Block commits that add secrets or personal data. Prints file names only.
+pattern='hf_[A-Za-z0-9]{30,}|KGAT_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,}|GOCSPX-[A-Za-z0-9_-]{10,}|BEGIN [A-Z ]*PRIVATE KEY|/(Users|home)/[a-z][A-Za-z0-9._-]+/|[A-Za-z0-9._%+-]+@(gmail|outlook|hotmail|yahoo|icloud)\.com'
+bad=0
+for f in $(git diff --cached --name-only --diff-filter=ACMR); do
+  case "$f" in *.local.md|.env|*.env) echo "blocked file: $f"; bad=1 ;; esac
+  if git diff --cached -U0 -- "$f" | grep -E '^\+' | grep -qE "$pattern"; then
+    echo "possible secret or personal data: $f"; bad=1
+  fi
+done
+exit $bad

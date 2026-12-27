@@ -1,0 +1,75 @@
+# Local scratch notes & drafts
+*.local.md
+*_brief.md
+scratch/
+
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Datasets, weights, checkpoints & run outputs (never commit binary/raw data)
+data/raw/
+data/interim/
+data/processed/
+data/cache/
+checkpoints/
+weights/
+outputs/
+results/runs/
+wandb/
+mlruns/
+*.safetensors
+*.gguf
+*.pth
+*.pt
+*.ckpt
+*.bin
+*.onnx
+*.tar
+*.tar.gz
+*.zip
+
+# Notebook checkpoints & IDE metadata
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.vscode/
+.idea/
+
+# Secrets & OS files
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+
+# Cloud credentials
+kaggle.json
+access_token
+token.json
+*oauth*.json
