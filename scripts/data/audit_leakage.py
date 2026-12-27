@@ -101,6 +101,17 @@ def audit_records(
     # 2. Strict training domain and Real-IAD category isolation (ADR-002).
     train_by_sha: dict[str, list[UnifiedSampleRecord]] = {}
     for rec in items:
+        if rec.split_role == "val_calib" and rec.source_dataset not in ALLOWED_TRAIN_DATASETS:
+            violations.append(
+                LeakageViolation(
+                    kind="domain_isolation",
+                    train_sample_id=rec.sample_id,
+                    detail=(
+                        f"Disallowed source_dataset '{rec.source_dataset}' in "
+                        f"calibration split 'val_calib' (only realiad_1024 allowed)"
+                    ),
+                )
+            )
         if rec.source_dataset == "realiad_1024":
             allowed_cats = REALIAD_ROLE_CATEGORIES.get(rec.split_role)
             if allowed_cats is None or rec.category not in allowed_cats:
