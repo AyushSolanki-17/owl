@@ -19,11 +19,23 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from owl.common.hashing import hamming_distance_hex
+from owl.data.adapters import (
+    REALIAD_CLOUD_SMOKE_CATEGORIES,
+    REALIAD_TEST_UNSEEN_CATEGORIES,
+    REALIAD_TRAIN_CATEGORIES,
+    REALIAD_VAL_CALIB_CATEGORIES,
+)
 from owl.data.schemas import UnifiedSampleRecord
 
 TRAIN_ROLES = frozenset({"train", "cloud_smoke"})
 EVAL_ROLES = frozenset({"val_calib", "test_in_domain", "test_external"})
 ALLOWED_TRAIN_DATASETS = frozenset({"realiad_1024"})
+REALIAD_ROLE_CATEGORIES: dict[str, frozenset[str]] = {
+    "cloud_smoke": frozenset(REALIAD_CLOUD_SMOKE_CATEGORIES),
+    "train": frozenset(REALIAD_TRAIN_CATEGORIES),
+    "val_calib": frozenset(REALIAD_VAL_CALIB_CATEGORIES),
+    "test_in_domain": frozenset(REALIAD_TEST_UNSEEN_CATEGORIES),
+}
 
 ViolationKind = Literal[
     "domain_isolation",
@@ -86,8 +98,23 @@ def audit_records(
         else:
             seen_ids[rec.sample_id] = rec
 
-    # 2. Strict training domain isolation (ADR-002).
+    # 2. Strict training domain and Real-IAD category isolation (ADR-002).
     train_by_sha: dict[str, list[UnifiedSampleRecord]] = {}
+    for rec in items:
+        if rec.source_dataset == "realiad_1024":
+            allowed_cats = REALIAD_ROLE_CATEGORIES.get(rec.split_role)
+            if allowed_cats is None or rec.category not in allowed_cats:
+                violations.append(
+                    LeakageViolation(
+                        kind="domain_isolation",
+                        train_sample_id=rec.sample_id,
+                        detail=(
+                            f"Real-IAD category '{rec.category}' is not allowed in "
+                            f"split '{rec.split_role}'"
+                        ),
+                    )
+                )
+
     for rec in train_items:
         if rec.source_dataset not in ALLOWED_TRAIN_DATASETS:
             violations.append(

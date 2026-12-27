@@ -1,0 +1,35 @@
+# Deterministic Real-IAD-1024 category partition (ADR-002).
+# Source: docs/knowledgebase/02_dataset_strategy_and_hygiene.md §3.
+
+cloud_smoke:
+  - audiojack
+  - bottle_cap
+  - pcb
+
+train:
+  - audiojack
+  - bottle_cap
+  - pcb
+  - button_battery
+  - end_cap
+  - eraser
+  - fire_hood
+  - mint
+  - mounts
+  - phone_battery
+  - plastic_nut
+  - plastic_plug
+  - porcelain_doll
+  - regulator
+  - rolled_strip_base
+
+val_calib:
+  - sim_card_set
+  - switch
+
+test_in_domain:
+  - tape
+  - terminalblock
+  - toothbrush
+  - toy
+  - transistor1

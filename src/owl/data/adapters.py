@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Final
 
 import numpy as np
+import yaml
 from PIL import Image
 
 from owl.common.hashing import dhash64_file, sha256_file
@@ -24,40 +25,44 @@ from owl.data.schemas import (
     UnifiedSampleRecord,
 )
 
-# Deterministic Real-IAD-1024 category partition from 02_dataset_strategy_and_hygiene.md §3.
-REALIAD_CLOUD_SMOKE_CATEGORIES: Final[tuple[str, ...]] = (
-    "audiojack",
-    "bottle_cap",
-    "pcb",
+DEFAULT_REALIAD_SPLITS_PATH: Final[Path] = (
+    Path(__file__).resolve().parents[3] / "configs" / "splits" / "realiad_splits.yaml"
 )
-REALIAD_TRAIN_CATEGORIES: Final[tuple[str, ...]] = (
-    "audiojack",
-    "bottle_cap",
-    "pcb",
-    "button_battery",
-    "end_cap",
-    "eraser",
-    "fire_hood",
-    "mint",
-    "mounts",
-    "phone_battery",
-    "plastic_nut",
-    "plastic_plug",
-    "porcelain_doll",
-    "regulator",
-    "rolled_strip_base",
-)
-REALIAD_VAL_CALIB_CATEGORIES: Final[tuple[str, ...]] = (
-    "sim_card_set",
-    "switch",
-)
-REALIAD_TEST_UNSEEN_CATEGORIES: Final[tuple[str, ...]] = (
-    "tape",
-    "terminalblock",
-    "toothbrush",
-    "toy",
-    "transistor1",
-)
+
+
+def load_realiad_splits(path: Path = DEFAULT_REALIAD_SPLITS_PATH) -> dict[str, tuple[str, ...]]:
+    """Load and validate Real-IAD-1024 category partitions from YAML."""
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"Expected mapping in {path}")
+    required = ("cloud_smoke", "train", "val_calib", "test_in_domain")
+    splits: dict[str, tuple[str, ...]] = {}
+    for key in required:
+        vals = raw.get(key)
+        if not isinstance(vals, list) or not all(isinstance(v, str) and v for v in vals):
+            raise ValueError(f"Split '{key}' in {path} must be a list of non-empty strings")
+        splits[key] = tuple(vals)
+
+    train_set = set(splits["train"])
+    smoke_set = set(splits["cloud_smoke"])
+    val_set = set(splits["val_calib"])
+    test_set = set(splits["test_in_domain"])
+    if not smoke_set.issubset(train_set):
+        raise ValueError(f"cloud_smoke must be a subset of train in {path}")
+    if not train_set.isdisjoint(val_set):
+        raise ValueError(f"train and val_calib overlap in {path}")
+    if not train_set.isdisjoint(test_set):
+        raise ValueError(f"train and test_in_domain overlap in {path}")
+    if not val_set.isdisjoint(test_set):
+        raise ValueError(f"val_calib and test_in_domain overlap in {path}")
+    return splits
+
+
+_REALIAD_SPLITS: Final[dict[str, tuple[str, ...]]] = load_realiad_splits()
+REALIAD_CLOUD_SMOKE_CATEGORIES: Final[tuple[str, ...]] = _REALIAD_SPLITS["cloud_smoke"]
+REALIAD_TRAIN_CATEGORIES: Final[tuple[str, ...]] = _REALIAD_SPLITS["train"]
+REALIAD_VAL_CALIB_CATEGORIES: Final[tuple[str, ...]] = _REALIAD_SPLITS["val_calib"]
+REALIAD_TEST_UNSEEN_CATEGORIES: Final[tuple[str, ...]] = _REALIAD_SPLITS["test_in_domain"]
 
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
 

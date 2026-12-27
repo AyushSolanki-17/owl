@@ -22,6 +22,7 @@ def _rec(
     *,
     source_dataset: str = "realiad_1024",
     split_role: str = "train",
+    category: str = "pcb",
     sha256: str = "a" * 64,
     phash64: str = "0000000000000000",
 ) -> UnifiedSampleRecord:
@@ -30,8 +31,8 @@ def _rec(
         source_dataset=source_dataset,  # type: ignore[arg-type]
         license_spdx="CC-BY-NC-SA-4.0",
         split_role=split_role,  # type: ignore[arg-type]
-        category="pcb",
-        image_relpath=f"pcb/{sample_id}.png",
+        category=category,
+        image_relpath=f"{category}/{sample_id}.png",
         image_sha256=sha256,
         image_phash64=phash64,
         width=1024,
@@ -82,6 +83,34 @@ def test_detects_sha256_and_dhash_collisions() -> None:
     kinds = {v.kind for v in report.violations}
     assert "sha256_collision" in kinds
     assert "dhash_near_duplicate" in kinds
+
+
+def test_detects_realiad_category_mismatch() -> None:
+    records = [
+        _rec("bad_train_cat", category="tape", split_role="train", sha256="1" * 64),
+        _rec(
+            "bad_smoke_cat",
+            category="button_battery",
+            split_role="cloud_smoke",
+            sha256="2" * 64,
+            phash64="2222222222222222",
+        ),
+        _rec(
+            "bad_test_cat",
+            category="pcb",
+            split_role="test_in_domain",
+            sha256="3" * 64,
+            phash64="3333333333333333",
+        ),
+    ]
+    report = audit_leakage.audit_records(records, max_hamming=4)
+    assert not report.passed
+    domain_violations = [v for v in report.violations if v.kind == "domain_isolation"]
+    assert {v.train_sample_id for v in domain_violations} >= {
+        "bad_train_cat",
+        "bad_smoke_cat",
+        "bad_test_cat",
+    }
 
 
 def test_detects_domain_isolation_violation_and_duplicate_id() -> None:
