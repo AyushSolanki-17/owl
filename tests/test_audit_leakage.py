@@ -182,6 +182,31 @@ def test_detects_val_calib_vs_test_overlap() -> None:
     assert ("dhash_near_duplicate", "calib_near", "test_near") in pairs
 
 
+def test_empty_sides_fail_unless_allowed() -> None:
+    only_train = [_rec("tr_1", sha256="1" * 64, phash64="0000000000000000")]
+    only_eval = [
+        _rec(
+            "ev_1",
+            source_dataset="mvtec_ad",
+            split_role="test_external",
+            category="screw",
+            sha256="2" * 64,
+            phash64="ffffffffffffffff",
+        )
+    ]
+
+    rep_train = audit_leakage.audit_records(only_train)
+    assert not rep_train.passed
+    assert any(v.kind == "empty_split" for v in rep_train.violations)
+
+    rep_eval = audit_leakage.audit_records(only_eval)
+    assert not rep_eval.passed
+    assert any(v.kind == "empty_split" for v in rep_eval.violations)
+
+    assert audit_leakage.audit_records(only_train, allow_empty=True).passed
+    assert audit_leakage.audit_records(only_eval, allow_empty=True).passed
+
+
 def test_detects_domain_isolation_violation_and_duplicate_id() -> None:
     records = [
         _rec("bad_train", source_dataset="mvtec_ad", split_role="train", sha256="1" * 64),

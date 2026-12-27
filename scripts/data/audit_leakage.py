@@ -43,6 +43,7 @@ ViolationKind = Literal[
     "duplicate_sample_id",
     "sha256_collision",
     "dhash_near_duplicate",
+    "empty_split",
 ]
 
 
@@ -123,6 +124,8 @@ def _check_cross_group_collisions(
 def audit_records(
     records: Iterable[UnifiedSampleRecord],
     max_hamming: int = 4,
+    *,
+    allow_empty: bool = False,
 ) -> LeakageReport:
     """Audit manifest records for domain-isolation and cross-split hash collisions."""
     items = list(records)
@@ -131,6 +134,28 @@ def audit_records(
     test_items = [r for r in items if r.split_role in TEST_ROLES]
 
     violations: list[LeakageViolation] = []
+
+    # 0. Guard against empty training or evaluation sides unless explicitly allowed.
+    if not allow_empty:
+        if not train_items:
+            violations.append(
+                LeakageViolation(
+                    kind="empty_split",
+                    sample_id_a="<train>",
+                    detail="No training records (train/cloud_smoke) found in manifest",
+                )
+            )
+        if not val_calib_items and not test_items:
+            violations.append(
+                LeakageViolation(
+                    kind="empty_split",
+                    sample_id_a="<eval>",
+                    detail=(
+                        "No evaluation records (val_calib/test_in_domain/test_external) "
+                        "found in manifest"
+                    ),
+                )
+            )
 
     # 1. Duplicate sample_id detection across the whole manifest.
     seen_ids: dict[str, UnifiedSampleRecord] = {}
@@ -250,10 +275,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="Optional path to write the JSON audit report.",
     )
+    parser.add_argument(
+        "--allow-empty",
+        action="store_true",
+        help="Allow manifests with no training records or no evaluation records.",
+    )
     args = parser.parse_args(argv)
 
     records = load_manifests(args.manifests)
-    report = audit_records(records, max_hamming=args.max_hamming)
+    report = audit_records(records, max_hamming=args.max_hamming, allow_empty=args.allow_empty)
 
     if args.report is not None:
         args.report.parent.mkdir(parents=True, exist_ok=True)
