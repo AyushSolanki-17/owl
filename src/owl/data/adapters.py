@@ -115,7 +115,9 @@ def _build_record(
     mask_relpath: str | None = None
     defect_area_ratio = 0.0
     bboxes = []
-    if is_anomalous and mask_path is not None and mask_path.is_file():
+    if is_anomalous and mask_path is not None:
+        if not mask_path.is_file():
+            raise FileNotFoundError(f"Missing mask for {sample_id}: {mask_path}")
         mask_relpath = mask_path.relative_to(root).as_posix()
         with Image.open(mask_path) as mask_img:
             mask_arr = np.asarray(mask_img.convert("L"))
@@ -195,8 +197,12 @@ class _MVTecStyleAdapter(DatasetAdapter):
                     mask_path: Path | None = None
                     if is_anomalous:
                         candidate = gt_dir / raw_label / f"{img_path.stem}_mask.png"
-                        if candidate.is_file():
-                            mask_path = candidate
+                        if not candidate.is_file():
+                            raise FileNotFoundError(
+                                f"Missing mask for {self.source_dataset} {category}/"
+                                f"{raw_label}/{img_path.name}: {candidate}"
+                            )
+                        mask_path = candidate
                     sample_id = f"{self.source_dataset}__{category}__{raw_label}__{img_path.stem}"
                     records.append(
                         _build_record(
@@ -255,8 +261,12 @@ class VisAAdapter(DatasetAdapter):
             category = row["object"]
             is_anomalous = row["label"] != "normal"
             img_path = root / row["image"]
-            mask_rel = row.get("mask") or ""
-            mask_path = (root / mask_rel) if (is_anomalous and mask_rel) else None
+            mask_rel = (row.get("mask") or "").strip()
+            if is_anomalous and not mask_rel:
+                raise FileNotFoundError(
+                    f"Missing mask path in VisA CSV for anomalous sample: {row['image']}"
+                )
+            mask_path = (root / mask_rel) if is_anomalous else None
             stem = img_path.stem
             label_tag = "anomaly" if is_anomalous else "normal"
             sample_id = f"visa__{category}__{label_tag}__{stem}"
@@ -310,8 +320,12 @@ class RealIADAdapter(DatasetAdapter):
                 img_path = root / img_rel
                 raw_cls = entry.get("anomaly_class", "OK")
                 is_anomalous = raw_cls != "OK"
-                mask_rel = entry.get("mask_path")
-                mask_path = (root / mask_rel) if (is_anomalous and mask_rel) else None
+                mask_rel = (entry.get("mask_path") or "").strip()
+                if is_anomalous and not mask_rel:
+                    raise FileNotFoundError(
+                        f"Missing mask path in Real-IAD metadata for anomalous sample: {img_rel}"
+                    )
+                mask_path = (root / mask_rel) if is_anomalous else None
                 view_id = entry.get("view_id")
                 stem = Path(img_rel).stem
                 sample_id = f"realiad1024__{category}__{raw_cls}__{stem}"

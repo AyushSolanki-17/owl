@@ -21,7 +21,7 @@ SourceDataset = Literal["realiad_1024", "mvtec_ad", "visa", "mpdd", "mmad"]
 
 SplitRole = Literal["cloud_smoke", "train", "val_calib", "test_in_domain", "test_external"]
 
-DefectSizeBucket = Literal["normal", "micro", "subtle", "macro"]
+DefectSizeBucket = Literal["normal", "unknown", "micro", "subtle", "macro"]
 
 # Area ratio thresholds for stratified defect-size evaluation.
 MICRO_AREA_THRESHOLD = 0.005
@@ -91,9 +91,11 @@ class UnifiedSampleRecord(BaseModel):
 
     @property
     def defect_size_bucket(self) -> DefectSizeBucket:
-        """Bucket defects into macro (>2%), subtle (0.5%-2%), and micro (<0.5%)."""
-        if not self.is_anomalous or self.defect_area_ratio <= 0.0:
+        """Bucket defects into macro (>2%), subtle (0.5%-2%), micro (<0.5%), or unknown."""
+        if not self.is_anomalous:
             return "normal"
+        if self.defect_area_ratio <= 0.0:
+            return "unknown"
         if self.defect_area_ratio < MICRO_AREA_THRESHOLD:
             return "micro"
         if self.defect_area_ratio <= MACRO_AREA_THRESHOLD:

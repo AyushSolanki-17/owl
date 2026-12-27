@@ -14,6 +14,10 @@ from owl.data.adapters import (
     REALIAD_TEST_UNSEEN_CATEGORIES,
     REALIAD_TRAIN_CATEGORIES,
     REALIAD_VAL_CALIB_CATEGORIES,
+    MPDDAdapter,
+    MVTecAdapter,
+    RealIADAdapter,
+    VisAAdapter,
     map_defect_taxonomy,
 )
 
@@ -64,3 +68,63 @@ def test_cloud_fetch_refuses_macos_without_force() -> None:
     assert cloud_fetch.main(["--datasets", "realiad_1024", "--smoke-only", "--dry-run"]) == 0
     if sys.platform == "darwin":
         assert cloud_fetch.main(["--datasets", "mvtec_ad"]) == 2
+
+
+def test_adapters_raise_on_missing_expected_mask(
+    synthetic_mvtec_tree: Path,
+    tmp_path: Path,
+) -> None:
+    import json
+
+    import numpy as np
+    from PIL import Image
+
+    # MVTec: remove mask file for anomalous sample.
+    mask_file = (
+        synthetic_mvtec_tree / "screw" / "ground_truth" / "scratch_head" / "001_mask.png"
+    )
+    mask_file.unlink()
+    with pytest.raises(FileNotFoundError, match="Missing mask"):
+        MVTecAdapter().build_records(synthetic_mvtec_tree)
+
+    # MPDD shares MVTec-style layout and must also raise.
+    with pytest.raises(FileNotFoundError, match="Missing mask"):
+        MPDDAdapter().build_records(synthetic_mvtec_tree)
+
+    # VisA: anomalous row missing mask file.
+    visa_root = tmp_path / "visa_mock"
+    (visa_root / "split_csv").mkdir(parents=True)
+    (visa_root / "pcb1" / "Data" / "Images" / "Anomaly").mkdir(parents=True)
+    img_path = visa_root / "pcb1" / "Data" / "Images" / "Anomaly" / "000.JPG"
+    Image.fromarray(np.zeros((16, 16, 3), dtype=np.uint8)).save(img_path)
+    (visa_root / "split_csv" / "1cls.csv").write_text(
+        "object,split,label,image,mask\n"
+        "pcb1,test,anomaly,pcb1/Data/Images/Anomaly/000.JPG,pcb1/Data/Masks/Anomaly/000.png\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(FileNotFoundError, match="Missing mask"):
+        VisAAdapter().build_records(visa_root)
+
+    # Real-IAD: anomalous entry with missing mask file.
+    realiad_root = tmp_path / "realiad_mock"
+    (realiad_root / "realiad_jsons").mkdir(parents=True)
+    (realiad_root / "pcb" / "NG").mkdir(parents=True)
+    img_p = realiad_root / "pcb" / "NG" / "000.png"
+    Image.fromarray(np.zeros((16, 16, 3), dtype=np.uint8)).save(img_p)
+    (realiad_root / "realiad_jsons" / "pcb.json").write_text(
+        json.dumps(
+            {
+                "train": [],
+                "test": [
+                    {
+                        "anomaly_class": "HS",
+                        "image_path": "pcb/NG/000.png",
+                        "mask_path": "pcb/NG/000_mask.png",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(FileNotFoundError, match="Missing mask"):
+        RealIADAdapter().build_records(realiad_root)

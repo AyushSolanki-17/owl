@@ -94,6 +94,18 @@ def test_anomalous_record_buckets() -> None:
         )
 
 
+def test_anomalous_record_without_mask_is_unknown_bucket() -> None:
+    unmasked = UnifiedSampleRecord.model_validate(
+        _valid_record(
+            is_anomalous=True,
+            canonical_defect_type="surface_scratch_crack",
+            mask_relpath=None,
+            defect_area_ratio=0.0,
+        )
+    )
+    assert unmasked.defect_size_bucket == "unknown"
+
+
 def test_rejects_bad_hashes_extra_fields_and_excess_refs() -> None:
     with pytest.raises(ValidationError):
         UnifiedSampleRecord.model_validate(_valid_record(image_sha256="not-a-sha256"))
