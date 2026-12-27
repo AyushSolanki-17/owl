@@ -1,0 +1,129 @@
+"""Unit tests for scripts/data/audit_leakage.py."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+from owl.data.schemas import UnifiedSampleRecord
+
+_SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "data" / "audit_leakage.py"
+_SPEC = importlib.util.spec_from_file_location("audit_leakage", _SCRIPT_PATH)
+assert _SPEC is not None and _SPEC.loader is not None
+audit_leakage = importlib.util.module_from_spec(_SPEC)
+sys.modules["audit_leakage"] = audit_leakage
+_SPEC.loader.exec_module(audit_leakage)
+
+
+def _rec(
+    sample_id: str,
+    *,
+    source_dataset: str = "realiad_1024",
+    split_role: str = "train",
+    sha256: str = "a" * 64,
+    phash64: str = "0000000000000000",
+) -> UnifiedSampleRecord:
+    return UnifiedSampleRecord(
+        sample_id=sample_id,
+        source_dataset=source_dataset,  # type: ignore[arg-type]
+        license_spdx="CC-BY-NC-SA-4.0",
+        split_role=split_role,  # type: ignore[arg-type]
+        category="pcb",
+        image_relpath=f"pcb/{sample_id}.png",
+        image_sha256=sha256,
+        image_phash64=phash64,
+        width=1024,
+        height=1024,
+        is_anomalous=False,
+        canonical_defect_type="none",
+    )
+
+
+def test_clean_split_passes() -> None:
+    records = [
+        _rec("tr_1", sha256="1" * 64, phash64="0000000000000000"),
+        _rec(
+            "ev_1",
+            source_dataset="mvtec_ad",
+            split_role="test_external",
+            sha256="2" * 64,
+            phash64="ffffffffffffffff",
+        ),
+    ]
+    report = audit_leakage.audit_records(records, max_hamming=4)
+    assert report.passed
+    assert report.violations == []
+
+
+def test_detects_sha256_and_dhash_collisions() -> None:
+    records = [
+        _rec("tr_exact", sha256="a" * 64, phash64="0000000000000000"),
+        _rec("tr_near", sha256="b" * 64, phash64="1111111111111110"),
+        _rec(
+            "ev_exact",
+            source_dataset="mvtec_ad",
+            split_role="test_external",
+            sha256="a" * 64,
+            phash64="0000000000000000",
+        ),
+        _rec(
+            "ev_near",
+            source_dataset="visa",
+            split_role="test_external",
+            sha256="c" * 64,
+            # Hamming distance 1 from tr_near.
+            phash64="1111111111111111",
+        ),
+    ]
+    report = audit_leakage.audit_records(records, max_hamming=4)
+    assert not report.passed
+    kinds = {v.kind for v in report.violations}
+    assert "sha256_collision" in kinds
+    assert "dhash_near_duplicate" in kinds
+
+
+def test_detects_domain_isolation_violation_and_duplicate_id() -> None:
+    records = [
+        _rec("bad_train", source_dataset="mvtec_ad", split_role="train", sha256="1" * 64),
+        _rec("dup_id", sha256="2" * 64, phash64="0000000000000000"),
+        _rec("dup_id", split_role="val_calib", sha256="3" * 64, phash64="ffffffffffffffff"),
+    ]
+    report = audit_leakage.audit_records(records, max_hamming=4)
+    assert not report.passed
+    kinds = {v.kind for v in report.violations}
+    assert "domain_isolation" in kinds
+    assert "duplicate_sample_id" in kinds
+
+
+def test_cli_exit_codes_and_report(tmp_path: Path) -> None:
+    manifest = tmp_path / "manifest.jsonl"
+    report_path = tmp_path / "report.json"
+
+    clean = [
+        _rec("tr_1", sha256="1" * 64, phash64="0000000000000000"),
+        _rec(
+            "ev_1",
+            source_dataset="mpdd",
+            split_role="test_external",
+            sha256="2" * 64,
+            phash64="aaaaaaaaaaaaaaaa",
+        ),
+    ]
+    manifest.write_text("\n".join(r.model_dump_json() for r in clean) + "\n", encoding="utf-8")
+    assert audit_leakage.main(["--manifests", str(manifest), "--report", str(report_path)]) == 0
+    assert json.loads(report_path.read_text(encoding="utf-8"))["violations"] == []
+
+    dirty = [
+        _rec("tr_1", sha256="1" * 64, phash64="0000000000000000"),
+        _rec(
+            "ev_1",
+            source_dataset="mpdd",
+            split_role="test_external",
+            sha256="1" * 64,
+            phash64="0000000000000000",
+        ),
+    ]
+    manifest.write_text("\n".join(r.model_dump_json() for r in dirty) + "\n", encoding="utf-8")
+    assert audit_leakage.main(["--manifests", str(manifest)]) == 1
