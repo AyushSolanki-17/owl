@@ -103,11 +103,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(describe_fetch_plan(args.datasets, args.dest, smoke_only=args.smoke_only))
     print(
-        "NOTE: Actual cloud archive download commands live in scripts/kaggle/ and scripts/colab/ "
-        "runbooks (wired in M1).",
+        "ERROR: Cloud archive download execution is not implemented yet (scheduled for M1). "
+        "No files were downloaded.",
         file=sys.stderr,
     )
-    return 0
+    return 1
 
 
 if __name__ == "__main__":

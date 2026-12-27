@@ -81,6 +81,8 @@ def test_cloud_fetch_refuses_macos_without_force() -> None:
     assert cloud_fetch.main(["--datasets", "realiad_1024", "--smoke-only", "--dry-run"]) == 0
     if sys.platform == "darwin":
         assert cloud_fetch.main(["--datasets", "mvtec_ad"]) == 2
+    # Even when forced past the macOS guard, non-dry-run must exit non-zero until M1.
+    assert cloud_fetch.main(["--datasets", "mvtec_ad", "--force"]) == 1
 
 
 def test_adapters_raise_on_missing_expected_mask(
