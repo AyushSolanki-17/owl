@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Final
@@ -66,17 +67,66 @@ REALIAD_TEST_UNSEEN_CATEGORIES: Final[tuple[str, ...]] = _REALIAD_SPLITS["test_i
 
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
 
-# Conservative keyword mapping preserving original label in raw_defect_label.
-_DEFECT_KEYWORDS: tuple[tuple[tuple[str, ...], DefectTaxonomy], ...] = (
-    (("scratch", "crack", "cut", "abrasion", "scuff", "hs"), "surface_scratch_crack"),
-    (("bent", "dent", "deform", "warp", "bulge", "bx"), "deformation_dent_bent"),
-    (
-        ("stain", "rust", "oil", "glue", "contamin", "foreign", "color", "dirty", "wr"),
-        "contamination_stain_rust",
-    ),
-    (("missing", "misplac", "broken", "qs", "lack"), "missing_or_misplaced_part"),
-    (("hole", "puncture", "void", "pinhole", "ak", "pk"), "hole_puncture_void"),
-)
+# Exact Real-IAD defect codes from official documentation (realiad4ad.github.io/Real-IAD):
+# AK=pit, BX=deformation, CH=abrasion, HS=scratch, PS=damage, QS=missing parts,
+# YW=foreign objects, ZW=contamination.
+_REALIAD_CODE_MAP: Final[dict[str, DefectTaxonomy]] = {
+    "ak": "hole_puncture_void",
+    "bx": "deformation_dent_bent",
+    "ch": "surface_scratch_crack",
+    "hs": "surface_scratch_crack",
+    "ps": "other_structural_anomaly",
+    "qs": "missing_or_misplaced_part",
+    "yw": "contamination_stain_rust",
+    "zw": "contamination_stain_rust",
+}
+
+# Token-boundary word mapping preserving original label in raw_defect_label.
+_DEFECT_WORD_MAP: Final[dict[str, DefectTaxonomy]] = {
+    # surface_scratch_crack
+    "scratch": "surface_scratch_crack",
+    "scratches": "surface_scratch_crack",
+    "crack": "surface_scratch_crack",
+    "cracks": "surface_scratch_crack",
+    "cut": "surface_scratch_crack",
+    "abrasion": "surface_scratch_crack",
+    "scuff": "surface_scratch_crack",
+    # deformation_dent_bent
+    "bent": "deformation_dent_bent",
+    "dent": "deformation_dent_bent",
+    "dents": "deformation_dent_bent",
+    "deform": "deformation_dent_bent",
+    "deformation": "deformation_dent_bent",
+    "warp": "deformation_dent_bent",
+    "warped": "deformation_dent_bent",
+    "bulge": "deformation_dent_bent",
+    # contamination_stain_rust
+    "stain": "contamination_stain_rust",
+    "stains": "contamination_stain_rust",
+    "rust": "contamination_stain_rust",
+    "oil": "contamination_stain_rust",
+    "glue": "contamination_stain_rust",
+    "contamination": "contamination_stain_rust",
+    "contaminant": "contamination_stain_rust",
+    "foreign": "contamination_stain_rust",
+    "discoloration": "contamination_stain_rust",
+    "color": "contamination_stain_rust",
+    "dirty": "contamination_stain_rust",
+    # missing_or_misplaced_part
+    "missing": "missing_or_misplaced_part",
+    "misplaced": "missing_or_misplaced_part",
+    "misplacement": "missing_or_misplaced_part",
+    "broken": "missing_or_misplaced_part",
+    "lack": "missing_or_misplaced_part",
+    # hole_puncture_void
+    "hole": "hole_puncture_void",
+    "holes": "hole_puncture_void",
+    "pinhole": "hole_puncture_void",
+    "puncture": "hole_puncture_void",
+    "void": "hole_puncture_void",
+    "pit": "hole_puncture_void",
+    "pits": "hole_puncture_void",
+}
 
 
 def map_defect_taxonomy(raw_label: str | None, *, is_anomalous: bool) -> DefectTaxonomy:
@@ -88,9 +138,12 @@ def map_defect_taxonomy(raw_label: str | None, *, is_anomalous: bool) -> DefectT
     normalized = raw_label.strip().lower()
     if normalized in {"good", "ok", "normal", "none"}:
         return "none"
-    for keywords, canonical in _DEFECT_KEYWORDS:
-        if any(kw in normalized for kw in keywords):
-            return canonical
+    if normalized in _REALIAD_CODE_MAP:
+        return _REALIAD_CODE_MAP[normalized]
+    tokens = [tok for tok in re.split(r"[^a-z0-9]+", normalized) if tok]
+    for tok in tokens:
+        if tok in _DEFECT_WORD_MAP:
+            return _DEFECT_WORD_MAP[tok]
     return "other_structural_anomaly"
 
 

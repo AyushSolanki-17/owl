@@ -55,6 +55,18 @@ def test_defect_taxonomy_mapping() -> None:
     assert map_defect_taxonomy("missing_cable", is_anomalous=True) == "missing_or_misplaced_part"
     assert map_defect_taxonomy("pinhole", is_anomalous=True) == "hole_puncture_void"
     assert map_defect_taxonomy("weird_defect", is_anomalous=True) == "other_structural_anomaly"
+    # Substring false positives must not match unrelated codes/words.
+    assert map_defect_taxonomy("leak", is_anomalous=True) == "other_structural_anomaly"
+    assert map_defect_taxonomy("foil", is_anomalous=True) == "other_structural_anomaly"
+    # Exact Real-IAD defect codes (official dataset documentation).
+    assert map_defect_taxonomy("AK", is_anomalous=True) == "hole_puncture_void"
+    assert map_defect_taxonomy("BX", is_anomalous=True) == "deformation_dent_bent"
+    assert map_defect_taxonomy("CH", is_anomalous=True) == "surface_scratch_crack"
+    assert map_defect_taxonomy("HS", is_anomalous=True) == "surface_scratch_crack"
+    assert map_defect_taxonomy("PS", is_anomalous=True) == "other_structural_anomaly"
+    assert map_defect_taxonomy("QS", is_anomalous=True) == "missing_or_misplaced_part"
+    assert map_defect_taxonomy("YW", is_anomalous=True) == "contamination_stain_rust"
+    assert map_defect_taxonomy("ZW", is_anomalous=True) == "contamination_stain_rust"
 
 
 def test_cloud_fetch_refuses_macos_without_force() -> None:
