@@ -49,3 +49,4 @@ Read these documents in sequence when onboarding or implementing milestones (or 
 7. **[`07_execution_plan_and_runbooks.md`](07_execution_plan_and_runbooks.md)** — Fast-track 6-milestone execution plan (`M0`–`M5`), repository module blueprint (`src/owl/...`), exact verification gates, and AI-Agent vs. Human-Guide handoff runbooks.
 8. **[`08_decision_log_and_qa.md`](08_decision_log_and_qa.md)** — Formal Architectural Decision Records (`ADR-001` through `ADR-010`) and exhaustive Q&A resolving 18 core research and implementation questions.
 9. **[`10_compute_usage_rules.md`](10_compute_usage_rules.md)** — Mandatory rules for cloud CPU/GPU use: tier ladder, pre-flight gate, approvals, session shutdown, time caps, and the compute ledger.
+10. **[`11_agent_tickets.md`](11_agent_tickets.md)** — Work queue for the coding agent: one ticket at a time, with plain-language goals, rules, tests and open decisions.
