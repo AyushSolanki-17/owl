@@ -54,6 +54,8 @@ def test_defect_taxonomy_mapping() -> None:
     assert map_defect_taxonomy("oil_stain", is_anomalous=True) == "contamination_stain_rust"
     assert map_defect_taxonomy("missing_cable", is_anomalous=True) == "missing_or_misplaced_part"
     assert map_defect_taxonomy("pinhole", is_anomalous=True) == "hole_puncture_void"
+    assert map_defect_taxonomy("bad", is_anomalous=True) == "unspecified_anomaly"
+    assert map_defect_taxonomy("anomaly", is_anomalous=True) == "unspecified_anomaly"
     assert map_defect_taxonomy("weird_defect", is_anomalous=True) == "other_structural_anomaly"
     # Substring false positives must not match unrelated codes/words.
     assert map_defect_taxonomy("leak", is_anomalous=True) == "other_structural_anomaly"
@@ -81,8 +83,6 @@ def test_cloud_fetch_refuses_macos_without_force() -> None:
     assert cloud_fetch.main(["--datasets", "realiad_1024", "--smoke-only", "--dry-run"]) == 0
     if sys.platform == "darwin":
         assert cloud_fetch.main(["--datasets", "mvtec_ad"]) == 2
-    # Even when forced past the macOS guard, non-dry-run must exit non-zero until M1.
-    assert cloud_fetch.main(["--datasets", "mvtec_ad", "--force"]) == 1
 
 
 def test_adapters_raise_on_missing_expected_mask(
@@ -124,17 +124,18 @@ def test_adapters_raise_on_missing_expected_mask(
     realiad_root = tmp_path / "realiad_mock"
     (realiad_root / "realiad_jsons").mkdir(parents=True)
     (realiad_root / "pcb" / "NG").mkdir(parents=True)
-    img_p = realiad_root / "pcb" / "NG" / "000.png"
+    img_p = realiad_root / "pcb" / "NG" / "pcb_0001_NG_HS_C1_2023.jpg"
     Image.fromarray(np.zeros((16, 16, 3), dtype=np.uint8)).save(img_p)
     (realiad_root / "realiad_jsons" / "pcb.json").write_text(
         json.dumps(
             {
+                "meta": {"prefix": "pcb/"},
                 "train": [],
                 "test": [
                     {
                         "anomaly_class": "HS",
-                        "image_path": "pcb/NG/000.png",
-                        "mask_path": "pcb/NG/000_mask.png",
+                        "image_path": "NG/pcb_0001_NG_HS_C1_2023.jpg",
+                        "mask_path": "NG/pcb_0001_NG_HS_C1_2023.png",
                     }
                 ],
             }

@@ -21,6 +21,10 @@ SourceDataset = Literal["realiad_1024", "mvtec_ad", "visa", "mpdd", "mmad"]
 
 SplitRole = Literal["cloud_smoke", "train", "val_calib", "test_in_domain", "test_external"]
 
+# Which split of the *source* dataset an image came from. "train" marks normal reference images,
+# which must never be scored as evaluation samples.
+SourceSplit = Literal["train", "test"]
+
 DefectSizeBucket = Literal["normal", "unknown", "micro", "subtle", "macro"]
 
 # Area ratio thresholds for stratified defect-size evaluation.
@@ -56,6 +60,7 @@ class UnifiedSampleRecord(BaseModel):
     source_dataset: SourceDataset
     license_spdx: str = Field(min_length=1)
     split_role: SplitRole
+    source_split: SourceSplit = "test"
     category: str = Field(min_length=1)
     view_id: str | None = None
     image_relpath: str = Field(min_length=1)

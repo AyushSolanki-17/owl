@@ -108,6 +108,7 @@ class UnifiedSampleRecord(BaseModel):
     source_dataset: Literal["realiad_1024", "mvtec_ad", "visa", "mpdd", "mmad"]
     license_spdx: str                    # "CC-BY-NC-SA-4.0"
     split_role: Literal["cloud_smoke", "train", "val_calib", "test_in_domain", "test_external"]
+    source_split: Literal["train", "test"] = "test"  # "train" = official normal reference image, never scored
     category: str
     view_id: Optional[str] = None        # e.g., "C1".."C5" for Real-IAD multi-view
     image_relpath: str

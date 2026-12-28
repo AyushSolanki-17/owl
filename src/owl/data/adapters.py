@@ -10,8 +10,10 @@ import csv
 import json
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Collection
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 import yaml
@@ -22,6 +24,7 @@ from owl.data.masks import compute_defect_area_ratio, extract_bboxes_norm
 from owl.data.schemas import (
     DefectTaxonomy,
     SourceDataset,
+    SourceSplit,
     SplitRole,
     UnifiedSampleRecord,
 )
@@ -138,6 +141,9 @@ def map_defect_taxonomy(raw_label: str | None, *, is_anomalous: bool) -> DefectT
     normalized = raw_label.strip().lower()
     if normalized in {"good", "ok", "normal", "none"}:
         return "none"
+    # VisA and MMAD only say that a defect exists, not which kind.
+    if normalized in {"anomaly", "bad"}:
+        return "unspecified_anomaly"
     if normalized in _REALIAD_CODE_MAP:
         return _REALIAD_CODE_MAP[normalized]
     tokens = [tok for tok in re.split(r"[^a-z0-9]+", normalized) if tok]
@@ -161,6 +167,7 @@ def _build_record(
     mask_path: Path | None = None,
     view_id: str | None = None,
     reference_image_relpaths: list[str] | None = None,
+    source_split: SourceSplit = "test",
 ) -> UnifiedSampleRecord:
     with Image.open(image_path) as img:
         width, height = img.size
@@ -182,6 +189,7 @@ def _build_record(
         source_dataset=source_dataset,
         license_spdx=license_spdx,
         split_role=split_role,
+        source_split=source_split,
         category=category,
         view_id=view_id,
         image_relpath=image_path.relative_to(root).as_posix(),
@@ -199,6 +207,22 @@ def _build_record(
     )
 
 
+def _build_from_spec(spec: dict[str, Any]) -> UnifiedSampleRecord:
+    return _build_record(**spec)
+
+
+def build_from_specs(
+    specs: list[dict[str, Any]], *, workers: int = 1, limit: int | None = None
+) -> list[UnifiedSampleRecord]:
+    """Hash and measure every spec, in order. `limit` keeps an evenly spaced subset."""
+    if limit is not None and len(specs) > limit:
+        specs = [specs[i * len(specs) // limit] for i in range(limit)]
+    if workers <= 1:
+        return [_build_from_spec(s) for s in specs]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(_build_from_spec, specs, chunksize=16))
+
+
 def _realiad_split_role(category: str) -> SplitRole | None:
     if category in REALIAD_TRAIN_CATEGORIES:
         return "train"
@@ -209,6 +233,14 @@ def _realiad_split_role(category: str) -> SplitRole | None:
     return None
 
 
+def _realiad_view_id(image_path: str) -> str:
+    """Return the camera view ("C1".."C5") encoded in a Real-IAD file name."""
+    match = re.search(r"_(C[1-5])_", Path(image_path).name)
+    if match is None:
+        raise ValueError(f"No camera view in Real-IAD file name: {image_path}")
+    return match.group(1)
+
+
 class DatasetAdapter(ABC):
     """Abstract manifest builder for a single dataset root directory."""
 
@@ -216,15 +248,21 @@ class DatasetAdapter(ABC):
     license_spdx: str = "CC-BY-NC-SA-4.0"
 
     @abstractmethod
-    def build_records(self, root: Path) -> list[UnifiedSampleRecord]:
-        """Scan a local dataset directory and emit validated manifest records."""
+    def iter_specs(self, root: Path) -> list[dict[str, Any]]:
+        """Scan a dataset directory and list the evaluation samples to build."""
+
+    def build_records(
+        self, root: Path, *, workers: int = 1, limit: int | None = None
+    ) -> list[UnifiedSampleRecord]:
+        """Scan a dataset directory and emit validated manifest records."""
+        return build_from_specs(self.iter_specs(root), workers=workers, limit=limit)
 
 
 class _MVTecStyleAdapter(DatasetAdapter):
     """Shared adapter for MVTec AD and MPDD folder layouts."""
 
-    def build_records(self, root: Path) -> list[UnifiedSampleRecord]:
-        records: list[UnifiedSampleRecord] = []
+    def iter_specs(self, root: Path) -> list[dict[str, Any]]:
+        specs: list[dict[str, Any]] = []
         for cat_dir in sorted(p for p in root.iterdir() if p.is_dir()):
             category = cat_dir.name
             good_train = cat_dir / "train" / "good"
@@ -257,8 +295,8 @@ class _MVTecStyleAdapter(DatasetAdapter):
                             )
                         mask_path = candidate
                     sample_id = f"{self.source_dataset}__{category}__{raw_label}__{img_path.stem}"
-                    records.append(
-                        _build_record(
+                    specs.append(
+                        dict(
                             sample_id=sample_id,
                             source_dataset=self.source_dataset,
                             license_spdx=self.license_spdx,
@@ -272,7 +310,7 @@ class _MVTecStyleAdapter(DatasetAdapter):
                             reference_image_relpaths=ref_paths,
                         )
                     )
-        return records
+        return specs
 
 
 class MVTecAdapter(_MVTecStyleAdapter):
@@ -292,7 +330,7 @@ class VisAAdapter(DatasetAdapter):
 
     source_dataset: SourceDataset = "visa"
 
-    def build_records(self, root: Path) -> list[UnifiedSampleRecord]:
+    def iter_specs(self, root: Path) -> list[dict[str, Any]]:
         csv_path = root / "split_csv" / "1cls.csv"
         if not csv_path.is_file():
             raise FileNotFoundError(f"VisA split CSV not found: {csv_path}")
@@ -307,7 +345,7 @@ class VisAAdapter(DatasetAdapter):
                     if len(refs_by_cat.setdefault(cat, [])) < 3:
                         refs_by_cat[cat].append(row["image"])
 
-        records: list[UnifiedSampleRecord] = []
+        specs: list[dict[str, Any]] = []
         for row in rows:
             if row["split"] != "test":
                 continue
@@ -323,8 +361,8 @@ class VisAAdapter(DatasetAdapter):
             stem = img_path.stem
             label_tag = "anomaly" if is_anomalous else "normal"
             sample_id = f"visa__{category}__{label_tag}__{stem}"
-            records.append(
-                _build_record(
+            specs.append(
+                dict(
                     sample_id=sample_id,
                     source_dataset=self.source_dataset,
                     license_spdx=self.license_spdx,
@@ -338,91 +376,114 @@ class VisAAdapter(DatasetAdapter):
                     reference_image_relpaths=refs_by_cat.get(category, []),
                 )
             )
-        return records
+        return specs
 
 
 class RealIADAdapter(DatasetAdapter):
-    """Adapter for Real-IAD-1024 JSON metadata layout (realiad_jsons/<category>.json)."""
+    """Adapter for Real-IAD-1024.
+
+    Expected layout: `realiad_jsons/<category>.json` next to `<category>/{OK,NG}/...`.
+    Paths in the JSON are relative to its `meta.prefix` (`"<category>/"`). A view of a defective
+    part in which the defect cannot be seen is officially labelled `OK` and has no mask.
+    """
 
     source_dataset: SourceDataset = "realiad_1024"
 
-    def build_records(self, root: Path) -> list[UnifiedSampleRecord]:
+    def __init__(self, categories: Collection[str] | None = None) -> None:
+        self.categories = None if categories is None else frozenset(categories)
+
+    def iter_specs(self, root: Path) -> list[dict[str, Any]]:
+        return self._specs(root, "test")
+
+    def build_reference_records(
+        self, root: Path, *, workers: int = 1, limit: int | None = None
+    ) -> list[UnifiedSampleRecord]:
+        """Records for the official `train` normals (reference pool, never evaluation samples)."""
+        return build_from_specs(self._specs(root, "train"), workers=workers, limit=limit)
+
+    def _specs(self, root: Path, source_split: SourceSplit) -> list[dict[str, Any]]:
         json_dir = root / "realiad_jsons"
         if not json_dir.is_dir():
-            raise FileNotFoundError(
-                f"Real-IAD JSON metadata directory not found: {json_dir}. "
-                "Verify exact archive layout on cloud SSD before running manifest build."
-            )
+            raise FileNotFoundError(f"Real-IAD JSON metadata directory not found: {json_dir}")
 
-        records: list[UnifiedSampleRecord] = []
+        specs: list[dict[str, Any]] = []
         for meta_file in sorted(json_dir.glob("*.json")):
             category = meta_file.stem
             split_role = _realiad_split_role(category)
             if split_role is None:
                 continue
+            if self.categories is not None and category not in self.categories:
+                continue
             payload = json.loads(meta_file.read_text(encoding="utf-8"))
-            train_entries = payload.get("train", [])
-            refs = [
-                e["image_path"]
-                for e in train_entries
-                if e.get("anomaly_class") == "OK" and "image_path" in e
-            ][:3]
+            prefix = payload["meta"]["prefix"]
 
-            for entry in payload.get("test", []):
-                img_rel = entry["image_path"]
-                img_path = root / img_rel
-                raw_cls = entry.get("anomaly_class", "OK")
+            refs_by_view: dict[str | None, list[str]] = {}
+            for entry in payload["train"]:
+                if entry["anomaly_class"] != "OK":
+                    raise ValueError(f"Real-IAD train entry is not normal: {entry['image_path']}")
+                view_refs = refs_by_view.setdefault(_realiad_view_id(entry["image_path"]), [])
+                if len(view_refs) < 3:
+                    view_refs.append(prefix + entry["image_path"])
+
+            for entry in payload[source_split]:
+                img_rel = prefix + entry["image_path"]
+                raw_cls = entry["anomaly_class"]
                 is_anomalous = raw_cls != "OK"
-                mask_rel = (entry.get("mask_path") or "").strip()
+                mask_rel = entry.get("mask_path")
                 if is_anomalous and not mask_rel:
                     raise FileNotFoundError(
                         f"Missing mask path in Real-IAD metadata for anomalous sample: {img_rel}"
                     )
-                mask_path = (root / mask_rel) if is_anomalous else None
-                view_id = entry.get("view_id")
-                stem = Path(img_rel).stem
-                sample_id = f"realiad1024__{category}__{raw_cls}__{stem}"
-                records.append(
-                    _build_record(
-                        sample_id=sample_id,
+                view_id = _realiad_view_id(img_rel)
+                specs.append(
+                    dict(
+                        sample_id=f"realiad1024__{category}__{raw_cls}__{Path(img_rel).stem}",
                         source_dataset=self.source_dataset,
                         license_spdx=self.license_spdx,
                         split_role=split_role,
+                        source_split=source_split,
                         category=category,
                         root=root,
-                        image_path=img_path,
+                        image_path=root / img_rel,
                         is_anomalous=is_anomalous,
                         raw_defect_label=raw_cls if is_anomalous else None,
-                        mask_path=mask_path,
+                        mask_path=(root / (prefix + mask_rel)) if is_anomalous else None,
                         view_id=view_id,
-                        reference_image_relpaths=refs,
+                        reference_image_relpaths=(
+                            refs_by_view.get(view_id, []) if source_split == "test" else []
+                        ),
                     )
                 )
-        return records
+        return specs
 
 
 class MMADAdapter(DatasetAdapter):
-    """Adapter for MMAD VQA-only JSON manifest (mmad.json)."""
+    """Adapter for MMAD VQA-only JSON manifest (mmad.json).
+
+    MMAD has no explicit label field. The query's parent folder is the label, and defective
+    queries also carry a `mask_path`; the two must agree.
+    """
 
     source_dataset: SourceDataset = "mmad"
 
-    def build_records(self, root: Path) -> list[UnifiedSampleRecord]:
+    def iter_specs(self, root: Path) -> list[dict[str, Any]]:
         meta_path = root / "mmad.json"
         if not meta_path.is_file():
             raise FileNotFoundError(f"MMAD manifest JSON not found: {meta_path}")
 
         data = json.loads(meta_path.read_text(encoding="utf-8"))
-        records: list[UnifiedSampleRecord] = []
+        specs: list[dict[str, Any]] = []
         for idx, (img_rel, entry) in enumerate(sorted(data.items())):
             img_path = root / img_rel
             if not img_path.is_file():
                 raise FileNotFoundError(f"Missing MMAD image: {img_path}")
-            parts = Path(img_rel).parts
-            category = parts[1] if len(parts) > 1 else "unknown"
-            raw_label = entry.get("defect_name")
-            is_anomalous = bool(entry.get("is_anomalous", raw_label not in (None, "good", "OK")))
-            records.append(
-                _build_record(
+            category = Path(img_rel).parts[1]
+            raw_label = img_path.parent.name
+            is_anomalous = raw_label != "good"
+            if is_anomalous != bool(entry.get("mask_path")):
+                raise ValueError(f"MMAD folder label and mask_path disagree: {img_rel}")
+            specs.append(
+                dict(
                     sample_id=f"mmad__{category}__{idx:05d}",
                     source_dataset=self.source_dataset,
                     license_spdx=self.license_spdx,
@@ -435,7 +496,7 @@ class MMADAdapter(DatasetAdapter):
                     mask_path=None,
                 )
             )
-        return records
+        return specs
 
 
 ADAPTERS: Final[dict[SourceDataset, type[DatasetAdapter]]] = {
