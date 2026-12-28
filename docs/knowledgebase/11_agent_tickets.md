@@ -29,7 +29,7 @@ Work queue for the coding agent. `07` says what each milestone is for; this file
 
 ## Open decisions (Human Guide)
 
-- **D1, AdaCLIP training size.** The upstream trainer only supports batch size 1. All 15 training categories hold 57,640 labelled images, far too many for the planned 30 minutes. Recommendation: a fixed, seeded subset of about 2,000 images (balanced by category, normal/anomalous and defect size), close to the size of the MVTec test split used upstream.
+- **D1, AdaCLIP training size.** The upstream trainer only supports batch size 1. All 15 training categories hold 57,620 labelled images, far too many for the planned 30 minutes. Recommendation: a fixed, seeded subset of about 2,000 images (balanced by category, normal/anomalous and defect size), close to the size of the MVTec test split used upstream.
 - **D2, Real-IAD unseen evaluation size.** The 5 test categories hold 18,990 images, about four times MVTec, VisA and MPDD together. Recommendation: score AdaCLIP on all of them, but use a frozen, seeded subset of about 2,000 for every VLM-based method, so all VLM rows in the paper use the same images.
 - **D3, visual token numbers.** `03`, `05` and `AGENTS.md` assume one token per 28x28 pixels. The `Qwen3-VL-4B-Instruct` config says patch 16 with merge 2, so it is 32x32: a 512x512 view is 256 tokens (not 324) and a 448x448 crop is 196 (not 256). The pixel caps still hold and the real cost is lower. Recommendation: keep the pixel caps and correct the token numbers in the docs.
 
