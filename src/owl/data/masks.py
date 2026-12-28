@@ -39,8 +39,17 @@ def extract_bboxes_norm(
         return []
 
     height, width = binary.shape
-    if dilation_px > 0:
-        radius = max(1, dilation_px // 2)
+    radius = max(1, dilation_px // 2) if dilation_px > 0 else 0
+
+    # Work on the foreground window only: defects are usually tiny, so this is far cheaper
+    # than dilating the full image. Padding by the radius keeps the result identical.
+    rows = np.flatnonzero(binary.any(axis=1))
+    cols = np.flatnonzero(binary.any(axis=0))
+    y0, y1 = max(0, rows[0] - radius), min(height, rows[-1] + radius + 1)
+    x0, x1 = max(0, cols[0] - radius), min(width, cols[-1] + radius + 1)
+    binary = binary[y0:y1, x0:x1]
+
+    if radius > 0:
         struct = np.ones((2 * radius + 1, 2 * radius + 1), dtype=bool)
         grouped = ndimage.binary_dilation(binary, structure=struct)
     else:
@@ -55,6 +64,7 @@ def extract_bboxes_norm(
         if area < min_area_px:
             continue
         ys, xs = np.nonzero(comp_mask)
+        ys, xs = ys + y0, xs + x0
         x_min = float(xs.min()) / float(width)
         y_min = float(ys.min()) / float(height)
         x_max = float(xs.max() + 1) / float(width)

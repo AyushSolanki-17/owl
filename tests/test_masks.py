@@ -85,3 +85,11 @@ def test_mvtec_adapter_on_synthetic_tree(
     assert anom.defect_area_ratio == pytest.approx((8 * 16) / (64 * 64))
     assert len(anom.gt_bboxes_norm) == 1
     assert anom.mask_relpath == "screw/ground_truth/scratch_head/001_mask.png"
+
+
+def test_extract_bboxes_norm_keeps_position_near_edges() -> None:
+    mask = np.zeros((100, 200), dtype=np.uint8)
+    mask[0:2, 0:3] = 255
+    mask[97:100, 190:200] = 1
+    boxes = [(b.x_min, b.y_min, b.x_max, b.y_max) for b in extract_bboxes_norm(mask)]
+    assert boxes == [(0.0, 0.0, 0.015, 0.02), (0.95, 0.97, 1.0, 1.0)]
