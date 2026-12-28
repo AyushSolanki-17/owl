@@ -5,10 +5,11 @@ Layouts mirror the real archives (checked against samples on 2026-12-28); images
 
 from __future__ import annotations
 
-import ast
 import importlib.util
 import json
+import shutil
 import sys
+import types
 import zipfile
 from pathlib import Path
 
@@ -31,7 +32,7 @@ def _load(name: str, relpath: str):
 
 
 prepare = _load("prepare_manifests", "scripts/data/prepare_manifests.py")
-build_notebook = _load("build_notebook", "scripts/kaggle/build_notebook.py")
+run_prepare = _load("run_prepare", "scripts/kaggle/run_prepare.py")
 cloud_fetch = prepare.cloud_fetch
 
 
@@ -186,21 +187,75 @@ def test_prepare_refuses_macos_and_checks_counts(monkeypatch: pytest.MonkeyPatch
         prepare.check_counts("mvtec_ad", [])
 
 
-def test_notebook_is_standalone_and_clean() -> None:
-    nb = build_notebook.build("abc")
-    sources = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
-    assert all(not c.get("outputs") for c in nb["cells"])
-    for source in sources:
-        if source.startswith("%%writefile"):
-            path, _, text = source.partition("\n")
-            assert text == (ROOT / path.split("owl_code/")[1]).read_text(encoding="utf-8")
-        else:
-            ast.parse(source)
-    # Every owl module imported by a packed file is packed too.
-    packed = set(build_notebook.PACKED)
-    for name in packed:
-        if not name.endswith(".py"):
-            continue
-        for node in ast.walk(ast.parse((ROOT / name).read_text(encoding="utf-8"))):
-            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("owl."):
-                assert f"src/{node.module.replace('.', '/')}.py" in packed
+@pytest.fixture
+def fake_kaggle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Stand-in for kagglehub that stores uploaded datasets in a folder."""
+    remote = tmp_path / "remote"
+
+    def upload(handle: str, folder: str, version_notes: str = "") -> None:
+        target = remote / handle.split("/")[1]
+        shutil.rmtree(target, ignore_errors=True)
+        shutil.copytree(folder, target)
+
+    def download(handle: str) -> str:
+        target = remote / handle.split("/")[1]
+        if not target.exists():
+            raise FileNotFoundError(handle)
+        return str(target)
+
+    hub = types.SimpleNamespace(
+        whoami=lambda verbose=True: {"username": "tester"},
+        dataset_upload=upload,
+        dataset_download=download,
+    )
+    monkeypatch.setitem(sys.modules, "kagglehub", hub)
+    monkeypatch.setattr(run_prepare, "code_version", lambda: "v1")
+    return remote
+
+
+def test_kaggle_run_saves_then_restores_only_same_code(
+    tmp_path: Path, fake_kaggle: Path, monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    data, work = tmp_path / "temp" / "data", tmp_path / "work"
+    _realiad_category(data / "realiad_1024", "audiojack", 100)
+    _realiad_category(data / "realiad_1024", "tape", 200)
+    units = ["realiad_1024__audiojack", "realiad_1024__tape"]
+    args = ["--data-dir", str(data), "--out-root", str(work), "--no-fetch", "--units", *units]
+
+    assert run_prepare.main(args) == 0
+    assert (fake_kaggle / run_prepare.DATASET_SLUG / "index.json").is_file()
+    assert (work / "owl_prepared.zip").is_file()
+
+    shutil.rmtree(work)  # The session died: finished parts come back from the dataset.
+    assert run_prepare.main(args) == 0
+    output = capfd.readouterr().out
+    assert "Restored 2 finished parts" in output
+    assert output.count("[skip]") == 2
+
+    shutil.rmtree(work)
+    monkeypatch.setattr(run_prepare, "code_version", lambda: "v2")
+    assert run_prepare.main(args) == 0
+    output = capfd.readouterr().out
+    assert "different code" in output
+    assert "[skip]" not in output
+
+
+def test_kaggle_run_refuses_when_results_cannot_be_saved(
+    tmp_path: Path, fake_kaggle: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("unauthenticated")
+
+    monkeypatch.setattr(sys.modules["kagglehub"], "dataset_upload", broken)
+    args = ["--data-dir", str(tmp_path / "temp" / "data"), "--out-root", str(tmp_path / "work")]
+    assert run_prepare.main(args) == 1
+    assert not (tmp_path / "work").exists()
+
+
+def test_notebooks_have_no_outputs() -> None:
+    notebooks = list((ROOT / "notebooks").glob("*.ipynb"))
+    assert notebooks
+    for path in notebooks:
+        cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+        assert all(not c.get("outputs") and not c.get("execution_count") for c in cells)
