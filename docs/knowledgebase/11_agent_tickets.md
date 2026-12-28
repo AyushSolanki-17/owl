@@ -14,9 +14,10 @@ Work queue for the coding agent. `07` says what each milestone is for; this file
 
 | Ticket | What it gives us | Where | Needs | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| T0 | Clean, audited data index | Kaggle CPU | - | Full run in progress |
-| T1 | Scoring code for all models | Mac | T0 | Todo |
-| T2 | Heatmap storage and hotspots | Mac | T0 | Todo |
+| T0 | Clean, audited data index | Kaggle CPU | - | Data saved; audit needs T0b |
+| T0b | Tell look-alikes from real copies | Mac, then Kaggle CPU | T0, D4 | **Next** |
+| T1 | Scoring code for all models | Mac | T0b | Todo |
+| T2 | Heatmap storage and hotspots | Mac | T0b | Todo |
 | T3 | AdaCLIP trainer without leakage | Mac | T2 | Todo |
 | T4 | VLM baseline client (B1) | Mac | T1 | Todo |
 | T5 | M1 Kaggle runner and notebook | Mac, then Kaggle GPU | T1-T4, D1, D2 | Todo |
@@ -33,15 +34,36 @@ Work queue for the coding agent. `07` says what each milestone is for; this file
 - **D2, Real-IAD unseen evaluation size.** The 5 test categories hold 18,990 images, about four times MVTec, VisA and MPDD together. Recommendation: score AdaCLIP on all of them, but use a frozen, seeded subset of about 2,000 for every VLM-based method, so all VLM rows in the paper use the same images.
 - **D3, visual token numbers.** `03`, `05` and `AGENTS.md` assume one token per 28x28 pixels. The `Qwen3-VL-4B-Instruct` config says patch 16 with merge 2, so it is 32x32: a 512x512 view is 256 tokens (not 324) and a 448x448 crop is 196 (not 256). The pixel caps still hold and the real cost is lower. Recommendation: keep the pixel caps and correct the token numbers in the docs.
 
+- **D4, second duplicate check.** The hygiene rule in `02` fails the audit on any dHash64 distance of 4 or less. On the real data that flags 71,027 pairs of different objects with similar outlines. Recommendation: keep that rule as a first filter, and fail only on pairs that a pixel comparison confirms (T0b).
+
 ---
 
 ## M0
 
 ### T0 — Prepare and audit the data (step 1D)
 **In plain words:** download every dataset once, record each image's label, defect boxes and fingerprint, and prove that no training image also appears in a test set.
-**Status:** code done; the Human Guide is running `notebooks/01_prepare_data.ipynb`.
-**Done when:** `index.json` in the private `owl-1d-prepared` dataset has `complete: true` and `audit_passed: true`. The reviewer then marks step 1D and Gate 0.
-**If the audit fails:** do not change the threshold. The reviewer inspects the matches in `audit_report.json` and writes a follow-up ticket.
+**Status:** full run finished 2026-12-29. All 26 parts and 123,656 records are saved in the private `owl-1d-prepared` dataset. There are no exact copies across splits, but the look-alike check failed, see T0b. Do not rerun T0.
+
+### T0b — Confirm or clear the flagged look-alikes (`scripts/data/verify_near_duplicates.py`, `notebooks/01b_verify_duplicates.ipynb`)
+**In plain words:** the first check compares tiny 9x8 thumbnails, so an eraser "matches" a terminal block. Look at the flagged photos properly and fail only on real copies.
+**What we know**
+- 71,027 pairs in 23 category pairs; 78% are `eraser ~ terminalblock`. They involve 2,652 training and 2,301 test images (plus 1 training/calibration pair and 19 calibration/test images).
+- Eight example pairs (distance 3 or 4) were inspected by eye: all are different objects. Their greyscale 64x64 correlation was 0.68-0.95. Resized and recompressed copies of the same photos scored at least 0.9998.
+- The 263 closest pairs (distance 0 or 1) have **not** been inspected.
+**Build**
+1. Recompute all flagged pairs from the saved manifests, with the same rule (distance 4 or less). The stored report keeps only 1,000, so do not use it as the list. Check the total equals 71,027.
+2. Fetch only the units that contain flagged images, using `cloud_fetch.fetch`, one unit at a time. Keep a 64x64 RGB thumbnail of each flagged image, then delete the raw files.
+3. For each pair compute the Pearson correlation of the RGB thumbnails. At 0.99 or above: confirmed duplicate. From 0.97 to 0.99: needs human review. Below: cleared. Thresholds go in config and are fixed before the run.
+4. Write `duplicate_review.json` (counts, correlation histogram, every confirmed or review pair, manifest hashes) and `closest_pairs.png`, a labelled sheet of the 40 most similar pairs. Upload both as a **separate** private dataset, `owl-1d-duplicate-review`; never overwrite `owl-1d-prepared`.
+5. Exit 0 only if nothing is confirmed or awaiting review.
+**Rules**
+- Do not edit `src/owl/common`, `src/owl/data`, `scripts/data/audit_leakage.py`, `cloud_fetch.py` or `prepare_manifests.py`. A change there makes the saved manifests count as outdated.
+- Do not raise or lower thresholds to get a pass.
+- Reuse `can_save` and `save` from `scripts/kaggle/run_prepare.py`.
+**Tests:** a resized, recompressed copy is confirmed; two different shapes with matching dHash64 are cleared; a pair in the review band blocks the pass; resume works.
+**Done when:** the reviewer has read the result and looked at `closest_pairs.png`. Any confirmed copy is removed from the training side in a follow-up ticket. Then step 1D and Gate 0 are marked.
+
+**Also found in T0:** 21 defective Real-IAD images have a completely blank mask. They stay as defective for detection scores (size `unknown`), but T3 and T9 must leave them out of training, and T1 must leave them out of localization scores.
 
 ---
 
@@ -59,7 +81,7 @@ Work queue for the coding agent. `07` says what each milestone is for; this file
 - An invalid model answer counts as wrong; it is not skipped.
 - Report `None`, not 0, when a metric is undefined (for example AUROC with one class).
 - Costs come from `configs/evaluation/fn10_fp1_abs035.yaml`, not constants.
-- `unknown` defect sizes (MMAD has no boxes) are excluded from size-stratified recall, and the excluded count is reported.
+- `unknown` defect sizes (MMAD has no boxes, and 21 Real-IAD masks are blank) are excluded from size-stratified recall, and the excluded count is reported.
 - AUPRO and pixel AUROC must stream over images; full maps for a dataset do not fit in memory.
 **Tests:** hand-computed small examples for every metric; all-correct, all-wrong, all-abstain and one-class cases; AUROC checked against scikit-learn.
 
@@ -88,7 +110,7 @@ Work queue for the coding agent. `07` says what each milestone is for; this file
 2. A seeded subset builder for D1 that writes the chosen `sample_id`s to a file.
 3. `provenance.json` next to the checkpoint: checkpoint SHA-256, upstream commit, training categories, training `sample_id` file hash, selection categories, seed, our git SHA.
 4. `verify_provenance(path)`: raises if the file is missing, the hash differs, any category is outside the 15, or selection used anything but `val_calib`. Every load goes through it.
-**Tests (no torch):** provenance accepts a valid file and rejects each violation above; the subset is deterministic, balanced and contains only `train` samples with `source_split="test"` (the split that has defects).
+**Tests (no torch):** provenance accepts a valid file and rejects each violation above; the subset is deterministic, balanced and contains only `train` samples with `source_split="test"` (the split that has defects), and no defective image with a blank mask.
 
 ### T4 — VLM client and passive baseline B1 (`src/owl/policies/vlm_client.py`, `passive_vlm.py`)
 **In plain words:** show each image to Qwen3-VL once, ask whether it is defective, and record the answer. This is the "no tools" baseline.
