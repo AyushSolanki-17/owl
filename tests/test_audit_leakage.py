@@ -7,6 +7,10 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
+import pytest
+
+from owl.common.hashing import hamming_distance_hex
 from owl.data.schemas import UnifiedSampleRecord
 
 _SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "data" / "audit_leakage.py"
@@ -250,3 +254,35 @@ def test_cli_exit_codes_and_report(tmp_path: Path) -> None:
     ]
     manifest.write_text("\n".join(r.model_dump_json() for r in dirty) + "\n", encoding="utf-8")
     assert audit_leakage.main(["--manifests", str(manifest)]) == 1
+
+
+@pytest.mark.parametrize("numpy_1x", [False, True])
+def test_vectorized_audit_matches_brute_force(
+    numpy_1x: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if numpy_1x:
+        monkeypatch.delattr(np, "bitwise_count", raising=False)
+    monkeypatch.setattr(audit_leakage, "_CHUNK_PAIRS", 100)  # Force several chunks.
+    monkeypatch.setattr(audit_leakage, "MAX_STORED_PER_KIND", 5)
+    rng = np.random.default_rng(42)
+    base = int(rng.integers(0, 2**63))
+    hashes = []
+    for _ in range(60):
+        flips = rng.choice(64, size=int(rng.integers(0, 9)), replace=False)
+        hashes.append(f"{base ^ sum(1 << int(b) for b in flips):016x}")
+    records = [
+        _rec(
+            f"r{i}",
+            split_role="train" if i < 35 else "test_in_domain",
+            category="pcb" if i < 35 else "tape",
+            sha256=f"{i:064x}",
+            phash64=h,
+        )
+        for i, h in enumerate(hashes)
+    ]
+    expected = sum(hamming_distance_hex(a, b) <= 4 for a in hashes[:35] for b in hashes[35:])
+    assert expected > 5
+    report = audit_leakage.audit_records(records)
+    assert report.violation_counts == {"dhash_near_duplicate": expected}
+    assert len(report.violations) == 5  # Details are capped; the count is not.
+    assert not report.passed

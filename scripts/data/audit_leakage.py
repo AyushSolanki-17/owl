@@ -12,13 +12,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
 from pydantic import BaseModel, Field
 
-from owl.common.hashing import hamming_distance_hex
 from owl.data.adapters import (
     REALIAD_CLOUD_SMOKE_CATEGORIES,
     REALIAD_TEST_UNSEEN_CATEGORIES,
@@ -37,6 +38,10 @@ REALIAD_ROLE_CATEGORIES: dict[str, frozenset[str]] = {
     "val_calib": frozenset(REALIAD_VAL_CALIB_CATEGORIES),
     "test_in_domain": frozenset(REALIAD_TEST_UNSEEN_CATEGORIES),
 }
+
+# Keep reports readable and bounded; `violation_counts` always holds the full totals.
+MAX_STORED_PER_KIND = 1000
+_CHUNK_PAIRS = 20_000_000
 
 ViolationKind = Literal[
     "domain_isolation",
@@ -65,11 +70,22 @@ class LeakageReport(BaseModel):
     val_calib_records: int
     test_records: int
     max_hamming: int
+    violation_counts: dict[str, int] = Field(default_factory=dict)
     violations: list[LeakageViolation] = Field(default_factory=list)
 
     @property
     def passed(self) -> bool:
-        return len(self.violations) == 0
+        return not self.violation_counts
+
+
+def _popcount64(values: np.ndarray) -> np.ndarray:
+    """Count set bits in a uint64 array (works on NumPy 1.x, which lacks bitwise_count)."""
+    if hasattr(np, "bitwise_count"):
+        return np.bitwise_count(values)
+    v = values - ((values >> np.uint64(1)) & np.uint64(0x5555555555555555))
+    v = (v & np.uint64(0x3333333333333333)) + ((v >> np.uint64(2)) & np.uint64(0x3333333333333333))
+    v = (v + (v >> np.uint64(4))) & np.uint64(0x0F0F0F0F0F0F0F0F)
+    return ((v * np.uint64(0x0101010101010101)) >> np.uint64(56)).astype(np.uint8)
 
 
 def _check_cross_group_collisions(
@@ -77,48 +93,65 @@ def _check_cross_group_collisions(
     group_b: Sequence[UnifiedSampleRecord],
     *,
     max_hamming: int,
-) -> list[LeakageViolation]:
-    """Detect SHA-256 and dHash64 collisions between two disjoint record groups."""
+) -> tuple[list[LeakageViolation], Counter[str]]:
+    """Compare every pair across two groups by SHA-256 and dHash64.
+
+    Every collision is counted; details are kept for the first MAX_STORED_PER_KIND of each kind.
+    """
     violations: list[LeakageViolation] = []
+    counts: Counter[str] = Counter()
+    if not group_a or not group_b:
+        return violations, counts
+
     by_sha_a: dict[str, list[UnifiedSampleRecord]] = {}
     for rec in group_a:
         by_sha_a.setdefault(rec.image_sha256, []).append(rec)
-
     for rec_b in group_b:
-        exact_ids: set[str] = set()
         for rec_a in by_sha_a.get(rec_b.image_sha256, []):
-            exact_ids.add(rec_a.sample_id)
-            violations.append(
-                LeakageViolation(
-                    kind="sha256_collision",
-                    sample_id_a=rec_a.sample_id,
-                    sample_id_b=rec_b.sample_id,
-                    detail=(
-                        f"Exact SHA-256 match between {rec_a.split_role} ({rec_a.source_dataset}) "
-                        f"and {rec_b.split_role} ({rec_b.source_dataset})"
-                    ),
-                    hamming_distance=0,
-                )
-            )
-        for rec_a in group_a:
-            if rec_a.sample_id in exact_ids:
-                continue
-            dist = hamming_distance_hex(rec_a.image_phash64, rec_b.image_phash64)
-            if dist <= max_hamming:
+            counts["sha256_collision"] += 1
+            if counts["sha256_collision"] <= MAX_STORED_PER_KIND:
                 violations.append(
                     LeakageViolation(
-                        kind="dhash_near_duplicate",
+                        kind="sha256_collision",
                         sample_id_a=rec_a.sample_id,
                         sample_id_b=rec_b.sample_id,
                         detail=(
-                            f"dHash64 Hamming distance {dist} <= {max_hamming} between "
-                            f"{rec_a.split_role} ({rec_a.source_dataset}) and "
-                            f"{rec_b.split_role} ({rec_b.source_dataset})"
+                            f"Exact SHA-256 match between {rec_a.split_role} "
+                            f"({rec_a.source_dataset}) and {rec_b.split_role} "
+                            f"({rec_b.source_dataset})"
                         ),
-                        hamming_distance=dist,
+                        hamming_distance=0,
                     )
                 )
-    return violations
+
+    hashes_a = np.array([int(r.image_phash64, 16) for r in group_a], dtype=np.uint64)
+    hashes_b = np.array([int(r.image_phash64, 16) for r in group_b], dtype=np.uint64)
+    step = max(1, _CHUNK_PAIRS // len(group_a))
+    for start in range(0, len(group_b), step):
+        chunk = hashes_b[start : start + step]
+        dist = _popcount64(chunk[:, None] ^ hashes_a[None, :])
+        for off_b, idx_a in np.argwhere(dist <= max_hamming):
+            rec_a, rec_b = group_a[idx_a], group_b[start + off_b]
+            if rec_a.image_sha256 == rec_b.image_sha256:
+                continue  # Already reported as an exact match.
+            counts["dhash_near_duplicate"] += 1
+            if counts["dhash_near_duplicate"] > MAX_STORED_PER_KIND:
+                continue
+            distance = int(dist[off_b, idx_a])
+            violations.append(
+                LeakageViolation(
+                    kind="dhash_near_duplicate",
+                    sample_id_a=rec_a.sample_id,
+                    sample_id_b=rec_b.sample_id,
+                    detail=(
+                        f"dHash64 Hamming distance {distance} <= {max_hamming} between "
+                        f"{rec_a.split_role} ({rec_a.source_dataset}) and "
+                        f"{rec_b.split_role} ({rec_b.source_dataset})"
+                    ),
+                    hamming_distance=distance,
+                )
+            )
+    return violations, counts
 
 
 def audit_records(
@@ -129,6 +162,7 @@ def audit_records(
 ) -> LeakageReport:
     """Audit manifest records for domain-isolation and cross-split hash collisions."""
     items = list(records)
+    counts: Counter[str] = Counter()
     train_items = [r for r in items if r.split_role in TRAIN_ROLES]
     val_calib_items = [r for r in items if r.split_role in VAL_CALIB_ROLES]
     test_items = [r for r in items if r.split_role in TEST_ROLES]
@@ -217,15 +251,24 @@ def audit_records(
 
     # 3. Cross-group SHA-256 and dHash64 collisions:
     #    train <-> val_calib, train <-> test, and val_calib <-> test.
-    violations.extend(
-        _check_cross_group_collisions(train_items, val_calib_items, max_hamming=max_hamming)
-    )
-    violations.extend(
-        _check_cross_group_collisions(train_items, test_items, max_hamming=max_hamming)
-    )
-    violations.extend(
-        _check_cross_group_collisions(val_calib_items, test_items, max_hamming=max_hamming)
-    )
+    counts.update(v.kind for v in violations)
+    for group_a, group_b in (
+        (train_items, val_calib_items),
+        (train_items, test_items),
+        (val_calib_items, test_items),
+    ):
+        found, found_counts = _check_cross_group_collisions(
+            group_a, group_b, max_hamming=max_hamming
+        )
+        violations.extend(found)
+        counts.update(found_counts)
+
+    stored: list[LeakageViolation] = []
+    stored_counts: Counter[str] = Counter()
+    for violation in violations:
+        if stored_counts[violation.kind] < MAX_STORED_PER_KIND:
+            stored_counts[violation.kind] += 1
+            stored.append(violation)
 
     return LeakageReport(
         total_records=len(items),
@@ -233,7 +276,8 @@ def audit_records(
         val_calib_records=len(val_calib_items),
         test_records=len(test_items),
         max_hamming=max_hamming,
-        violations=violations,
+        violation_counts=dict(counts),
+        violations=stored,
     )
 
 
@@ -298,8 +342,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     print(
-        f"AUDIT FAILED: {len(report.violations)} violation(s) across "
-        f"{report.total_records} records.",
+        f"AUDIT FAILED: {sum(report.violation_counts.values())} violation(s) "
+        f"{report.violation_counts} across {report.total_records} records.",
         file=sys.stderr,
     )
     for v in report.violations[:20]:
