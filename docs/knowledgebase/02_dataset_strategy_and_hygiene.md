@@ -56,7 +56,8 @@ flowchart LR
    - Public `AdaCLIP` / `AnomalyCLIP` repos ship checkpoints like `pretrained_all.pth` or VisA-tuned prompts. **Never load `pretrained_all.pth`!**
    - Instead, we train/use `AdaCLIP`'s lightweight hybrid prompts (`<5M` trainable parameters, `<30 min` on 1 GPU) **exclusively on our 15 `Real-IAD-1024` training categories**. That single precaution makes the entire specialist + VLM pipeline **100% zero-shot** across `MVTec AD`, `VisA`, `MPDD`, and `MMAD`.
 2. **Automated SHA-256 & Perceptual Hash (`pHash`) Gate:**
-   - Before any training run starts, `scripts/prepare_data/audit_splits.py` computes exact `SHA-256` and `64-bit dHash/pHash` across all manifest images and fails CI (`exit 1`) if any training image has Hamming distance $\le 4$ against any validation or external test image.
+   - Before any training run starts, `scripts/prepare_data/audit_splits.py` computes exact `SHA-256` and `64-bit dHash/pHash` across all manifest images and flags any training image with Hamming distance $\le 4$ against any validation or external test image. An exact SHA-256 match always fails.
+   - **Second check (decision D4, 2026-12-30):** dHash also matches different objects with similar outlines, so flagged pairs go to a pixel comparison with thresholds fixed before the run. The gate fails if any pair is confirmed as a copy or still awaits human review.
 3. **Reference Pool Isolation:**
    - When `compare_reference` fetches a normal exemplar for a test image in category $c$, it may **only** sample from that dataset's designated `train/good` normal reference bank (e.g., 5 fixed canonical normal seeds per category)—never from `test/good`, and never exposing ground-truth anomaly masks to the agent at inference or RL rollout time.
 

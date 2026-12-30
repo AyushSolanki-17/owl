@@ -22,11 +22,11 @@ Before freezing the V1 system design, five candidate architectures were evaluate
 
 ```mermaid
 flowchart TD
-    In["Input Image (1024x1024) + Category Metadata<br/>+ Optional Train-Good Reference Pool"] --> Pre["Global Resize for Turn-0 VLM View<br/>(Capped at 512x512 / ~324 Visual Tokens)<br/>Native 1024x1024 Retained in Environment Buffer"]
+    In["Input Image (1024x1024) + Category Metadata<br/>+ Optional Train-Good Reference Pool"] --> Pre["Global Resize for Turn-0 VLM View<br/>(Capped at 512x512 / ~256 Visual Tokens)<br/>Native 1024x1024 Retained in Environment Buffer"]
     Pre --> Turn["Qwen3-VL-4B Policy Step (t = 0 .. T_max=3)"]
 
     Turn -->|"Tool Call: query_specialist"| T_Spec["AdaCLIP Zero-Shot Localizer (40 ms)<br/>Returns: global_score, top_k_hotspots (norm bboxes + peak scores),<br/>compact contour overlay thumbnail"]
-    Turn -->|"Tool Call: crop_zoom(bbox, pad)"| T_Crop["High-Res Native ROI Extractor<br/>Crops from 1024x1024 buffer at 1:1 native pixels<br/>(Up to 448x448 / ~256 Visual Tokens)"]
+    Turn -->|"Tool Call: crop_zoom(bbox, pad)"| T_Crop["High-Res Native ROI Extractor<br/>Crops from 1024x1024 buffer at 1:1 native pixels<br/>(Up to 448x448 / ~196 Visual Tokens)"]
     Turn -->|"Tool Call: compare_reference"| T_Ref["Reference Exemplar Fetcher<br/>Retrieves view-matched normal exemplar<br/>from isolated train/good bank"]
     Turn -->|"Terminal Call: submit_verdict"| Sub["Structured Candidate Diagnosis<br/>(verdict, defect_type, bbox_norm, evidence_refs, raw_conf)"]
 
@@ -67,14 +67,14 @@ Every tool is stateless, deterministic given `(sample_id, action_args)`, hides a
 
 ### Tool 2: `crop_zoom`
 - **Arguments:** `{"bbox_norm": [x_min, y_min, x_max, y_max]}` (clamped to minimum `0.12 x 0.12` and maximum `0.55 x 0.55` normalized span so crops represent genuine high-magnification local views).
-- **Execution:** Extracts exact native-resolution pixels from the `1024x1024` (or source high-res) image buffer without blurry downsampling, capped at `448x448` (`~256` Qwen3-VL visual tokens).
+- **Execution:** Extracts exact native-resolution pixels from the `1024x1024` (or source high-res) image buffer without blurry downsampling, capped at `448x448` (`~196` Qwen3-VL visual tokens).
 - **Observation Returned to VLM:** Native-resolution cropped RGB patch + metadata `{"crop_id": "crop_1", "bbox_norm": [...], "effective_magnification": 2.8}`.
-- **Unit Cost:** `c_crop = 0.25` normalized cost units (`~256` visual tokens).
+- **Unit Cost:** `c_crop = 0.25` normalized cost units (`~196` visual tokens).
 
 ### Tool 3: `compare_reference`
 - **Arguments:** `{"roi_match": null | [x_min, y_min, x_max, y_max]}`.
 - **Execution:** Retrieves 1 canonical normal reference image from the isolated `train/good` reference bank for `(source_dataset, category, view_id)`. If `roi_match` is provided, returns the matched spatial crop of the normal exemplar at `384x384`; otherwise returns the `448x448` global normal exemplar. If no reference bank exists (pure zero-reference mode), returns `{"status": "no_reference_available"}` with zero image token cost.
-- **Unit Cost:** `c_ref = 0.25` normalized cost units (`~256` visual tokens).
+- **Unit Cost:** `c_ref = 0.25` normalized cost units (`~196` visual tokens).
 
 ### Terminal Action: `submit_verdict`
 Enforced via strict JSON schema / XML tags `<think>...</think><verdict>{...}</verdict>`:

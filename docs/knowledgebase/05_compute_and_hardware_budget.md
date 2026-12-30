@@ -18,13 +18,13 @@ Linking a paid Colab Pro subscription inside the Kaggle Notebook editor (`File >
 ## 2. Visual Token & VRAM Budget Math (`Qwen3-VL-4B` & `2B`)
 
 ### 2.1 Explicit Pixel Budgeting (Bounded Multi-Turn Context)
-In `Qwen3-VL`, dynamic resolution produces 1 LLM visual token per $28 \times 28 = 784\text{ px}^2$:
-- **Turn-0 Global Overview:** Capped at `512 x 512` (`MAX_PIXELS = 262,144`) $\implies 18 \times 18 = \mathbf{324}$ **visual tokens**.
-- **High-Res `crop_zoom` Patch (1:1 native pixels from `1024x1024` buffer):** Capped at `448 x 448` $\implies 16 \times 16 = \mathbf{256}$ **visual tokens**.
-- **`compare_reference` Patch:** Capped at `448 x 448` $\implies \mathbf{256}$ **visual tokens**.
+In `Qwen3-VL`, dynamic resolution produces 1 LLM visual token per $32 \times 32 = 1{,}024\text{ px}^2$ (patch size `16`, spatial merge `2`):
+- **Turn-0 Global Overview:** Capped at `512 x 512` (`MAX_PIXELS = 262,144`) $\implies 16 \times 16 = \mathbf{256}$ **visual tokens**.
+- **High-Res `crop_zoom` Patch (1:1 native pixels from `1024x1024` buffer):** Capped at `448 x 448` $\implies 14 \times 14 = \mathbf{196}$ **visual tokens**.
+- **`compare_reference` Patch:** Capped at `448 x 448` $\implies \mathbf{196}$ **visual tokens**.
 - **Text + Tool JSON + `<think>` across 4 turns:** `<= 900` text tokens.
 - **Worst-Case 4-Turn Episode Context Length:**
-  $$L_{\max} = 324 + 3 \times 256 + 900 = \mathbf{1,992\text{ tokens}} \quad (\le 2,560\text{ hard cap})$$
+  $$L_{\max} = 256 + 3 \times 196 + 900 = \mathbf{1,744\text{ tokens}} \quad (\le 2,560\text{ hard cap})$$
 
 ### 2.2 Peak Memory Across Both Cloud Tiers
 

@@ -68,5 +68,5 @@ To make results easy to inspect without building a SaaS frontend, `app/studio.py
 
 1. **The 30-Second Screen-Capture Flow (`app/studio.py` hosted live on Kaggle `T4` `4-bit AWQ` via `share=True`, plus zero-weight Local Trace-Replay mode on Mac):**
    - Left pane: Upload / one-click preset gallery (`MPDD` metallic bracket with specular glare + hidden hairline crack, `VisA` PCB micro-defect, `MVTec` transistor missing lead).
-   - Center pane: Animated step-by-step **Inspection Timeline** showing Turn 0 Global View (`324` tokens) $\rightarrow$ `AdaCLIP` contour hotspots (`40 ms`) $\rightarrow$ `crop_zoom` native `1:1` patch (`256` tokens) $\rightarrow$ Cross-Modal Verifier spatial IoU badge (`VERIFIED` vs. `ESCALATE TO HUMAN`).
+   - Center pane: Animated step-by-step **Inspection Timeline** showing Turn 0 Global View (`256` tokens) $\rightarrow$ `AdaCLIP` contour hotspots (`40 ms`) $\rightarrow$ `crop_zoom` native `1:1` patch (`196` tokens) $\rightarrow$ Cross-Modal Verifier spatial IoU badge (`VERIFIED` vs. `ESCALATE TO HUMAN`).
    - Right pane: Live **Token / Latency / VRAM / Risk Gauge** running in `<4.8 GB` VRAM (`4-bit AWQ`) with `0` proprietary API calls.

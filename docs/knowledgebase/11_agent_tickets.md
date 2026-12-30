@@ -15,12 +15,12 @@ Work queue for the coding agent. `07` says what each milestone is for; this file
 | Ticket | What it gives us | Where | Needs | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | T0 | Clean, audited data index | Kaggle CPU | - | Data saved; audit needs T0b |
-| T0b | Tell look-alikes from real copies | Mac, then Kaggle CPU | T0, D4 | **Next** |
+| T0b | Tell look-alikes from real copies | Mac, then Kaggle CPU | T0 | **Next** |
 | T1 | Scoring code for all models | Mac | T0b | Todo |
 | T2 | Heatmap storage and hotspots | Mac | T0b | Todo |
 | T3 | AdaCLIP trainer without leakage | Mac | T2 | Todo |
 | T4 | VLM baseline client (B1) | Mac | T1 | Todo |
-| T5 | M1 Kaggle runner and notebook | Mac, then Kaggle GPU | T1-T4, D1, D2 | Todo |
+| T5 | M1 Kaggle runner and notebook | Mac, then Kaggle GPU | T1-T4 | Todo |
 | T6 | Inspection environment | Mac | Gate 1 | Todo |
 | T7 | Verifier and abstention rule | Mac | T6 | Todo |
 | T8 | Rule-based agent (B3) | Mac, then Kaggle GPU | T7 | Todo |
@@ -28,13 +28,12 @@ Work queue for the coding agent. `07` says what each milestone is for; this file
 
 ---
 
-## Open decisions (Human Guide)
+## Decisions (approved by the Human Guide, 2026-12-30)
 
-- **D1, AdaCLIP training size.** The upstream trainer only supports batch size 1. All 15 training categories hold 57,620 labelled images, far too many for the planned 30 minutes. Recommendation: a fixed, seeded subset of about 2,000 images (balanced by category, normal/anomalous and defect size), close to the size of the MVTec test split used upstream.
-- **D2, Real-IAD unseen evaluation size.** The 5 test categories hold 18,990 images, about four times MVTec, VisA and MPDD together. Recommendation: score AdaCLIP on all of them, but use a frozen, seeded subset of about 2,000 for every VLM-based method, so all VLM rows in the paper use the same images.
-- **D3, visual token numbers.** `03`, `05` and `AGENTS.md` assume one token per 28x28 pixels. The `Qwen3-VL-4B-Instruct` config says patch 16 with merge 2, so it is 32x32: a 512x512 view is 256 tokens (not 324) and a 448x448 crop is 196 (not 256). The pixel caps still hold and the real cost is lower. Recommendation: keep the pixel caps and correct the token numbers in the docs.
-
-- **D4, second duplicate check.** The hygiene rule in `02` fails the audit on any dHash64 distance of 4 or less. On the real data that flags 71,027 pairs of different objects with similar outlines. Recommendation: keep that rule as a first filter, and fail only on pairs that a pixel comparison confirms (T0b).
+- **D1, AdaCLIP training size.** Train on a fixed, seeded subset of about 2,000 images, balanced by category, normal/anomalous and defect size. The upstream trainer only supports batch size 1, and all 15 training categories hold 57,620 labelled images, far too many for the planned 30 minutes.
+- **D2, Real-IAD unseen evaluation size.** Score AdaCLIP on all 18,990 images of the 5 test categories. Use one frozen, seeded subset of about 2,000 for every VLM-based method, so all VLM rows in the paper use the same images.
+- **D3, visual token numbers.** `Qwen3-VL-4B-Instruct` uses patch 16 with merge 2, so one token covers 32x32 pixels: a 512x512 view is 256 tokens and a 448x448 crop is 196. The pixel caps are unchanged and the other docs are corrected.
+- **D4, second duplicate check.** Keep the dHash64 rule (distance 4 or less) as a first filter. Fail only on pairs that a pixel comparison confirms or that still await human review (T0b).
 
 ---
 
